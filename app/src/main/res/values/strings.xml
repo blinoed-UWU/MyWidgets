@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyWidgets</string>
+    <string name="widget_next_lesson_desc">Текущий или следующий урок, кабинет, время до начала/конца и остаток уроков</string>
+    <string name="widget_clock_desc">Минималистичные крупные часы и дата</string>
+    <string name="widget_todo_checklist_desc">Чеклист дня с отметкой задач прямо на экране</string>
+    <string name="widget_day_progress_desc">Прогресс дня в процентах, дата и заряд батареи</string>
+    <string name="widget_habit_tracker_desc">Трекер привычек с отметкой в одно нажатие</string>
+    <string name="widget_countdown_desc">Обратный отсчёт дней до важного события</string>
+    <string name="widget_focus_timer_desc">Минималистичный фокус-таймер 25:00</string>
+    <string name="widget_quick_note_desc">Быстрая заметка или шпаргалка на главном экране</string>
+    <string name="widget_custom_script_desc">Виджет, созданный вашим Python-скриптом</string>
+</resources>
