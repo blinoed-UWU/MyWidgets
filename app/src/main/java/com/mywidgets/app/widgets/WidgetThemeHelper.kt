@@ -1,5 +1,6 @@
 package com.mywidgets.app.widgets
 
+import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -18,6 +19,21 @@ object WidgetThemeHelper {
         val secondaryTextColor: Int,
         val accentTextColor: Int
     )
+
+    data class WidgetSizeMode(
+        val isCompactHeight: Boolean,
+        val isCompactWidth: Boolean
+    )
+
+    fun sizeModeFor(manager: AppWidgetManager, appWidgetId: Int): WidgetSizeMode {
+        val opts = manager.getAppWidgetOptions(appWidgetId)
+        val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
+        val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+        return WidgetSizeMode(
+            isCompactHeight = minH in 1..95,
+            isCompactWidth = minW in 1..135
+        )
+    }
 
     fun paletteFor(theme: WidgetTheme): Palette = when (theme) {
         WidgetTheme.LIGHT -> Palette(
@@ -57,7 +73,6 @@ object WidgetThemeHelper {
             views.setViewVisibility(R.id.widget_bg_image, View.GONE)
         }
 
-        // If preset has a custom image, render it as background
         val imgPath = preset.imagePath
         if (!imgPath.isNullOrBlank()) {
             val bmp = decodeScaledBitmap(imgPath, 480)

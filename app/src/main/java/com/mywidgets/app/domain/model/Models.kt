@@ -12,8 +12,11 @@ enum class WidgetTheme(val id: String, val label: String) {
 
 enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     NEXT_LESSON("next_lesson", "Следующий урок", "Урок, кабинет, время, следующий урок и остаток"),
+    ASCII_SHAPE("ascii_shape", "3D ASCII Фигура", "Анимированная 3D-фигура из символов + интерактивная кость"),
     CLOCK("clock", "Минималистичные часы", "Крупное время и дата без лишнего шума"),
     TODO_CHECKLIST("todo_checklist", "Чеклист дня", "До 3 задач с отметкой прямо на рабочем столе"),
+    QUICK_COUNTER("quick_counter", "Быстрый счётчик", "Счётчик воды, подходов или страниц (+ / - / сброс)"),
+    QUOTE_CALM("quote_calm", "Фокус и вдохновение", "Короткие мысли и напоминание о дыхании"),
     DAY_PROGRESS("day_progress", "Прогресс дня", "Сколько процентов дня прошло, дата и заряд батареи"),
     HABIT_TRACKER("habit_tracker", "Трекер привычек", "Счётчик серий и отметка в одно нажатие"),
     COUNTDOWN("countdown", "Обратный отсчёт", "Дни до важного события: каникул, экзамена или поездки"),
@@ -21,6 +24,32 @@ enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     QUICK_NOTE("quick_note", "Быстрая заметка", "Шпаргалка, формула или задача с переключением"),
     CUSTOM_PYTHON("custom_python", "Python-виджет", "Ваш собственный виджет на Python-скрипте")
 }
+
+enum class AsciiShape(val id: String, val label: String) {
+    CIRCLE("circle", "Круг"),
+    TRAPEZOID("trapezoid", "Трапеция"),
+    RHOMBUS("rhombus", "Ромб"),
+    TRIANGLE("triangle", "Треугольник"),
+    DICE("dice", "Игральная кость"),
+    CUBE("cube", "Куб"),
+    CHOCOLATE("chocolate", "Долька шоколада");
+
+    companion object {
+        fun fromId(id: String?): AsciiShape = entries.find { it.id == id } ?: CUBE
+    }
+}
+
+enum class DicePhase {
+    IDLE,
+    ROLLING,
+    RESULT_HOLD
+}
+
+data class DiceRollState(
+    val phase: DicePhase = DicePhase.IDLE,
+    val targetValue: Int = 6,
+    val phaseStartedAtMs: Long = 0L
+)
 
 data class WidgetPreset(
     val id: String,
@@ -37,10 +66,10 @@ data class WidgetPreset(
 
 data class Lesson(
     val id: String,
-    val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
+    val dayOfWeek: Int,
     val subject: String,
-    val startTime: String, // "HH:mm"
-    val endTime: String,   // "HH:mm"
+    val startTime: String,
+    val endTime: String,
     val room: String = ""
 )
 
@@ -69,7 +98,7 @@ data class HabitItem(
 data class CountdownEvent(
     val id: String,
     val title: String,
-    val targetDateIso: String // yyyy-MM-dd
+    val targetDateIso: String
 )
 
 data class CustomWidgetScript(
