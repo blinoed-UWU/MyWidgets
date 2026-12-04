@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.util.LruCache
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
@@ -25,6 +27,10 @@ object WidgetThemeHelper {
         val isCompactWidth: Boolean
     )
 
+    private val bitmapCache = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
     fun sizeModeFor(manager: AppWidgetManager, appWidgetId: Int): WidgetSizeMode {
         val opts = manager.getAppWidgetOptions(appWidgetId)
         val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
@@ -33,6 +39,16 @@ object WidgetThemeHelper {
             isCompactHeight = minH in 1..95,
             isCompactWidth = minW in 1..135
         )
+    }
+
+    fun applyAdaptiveTextSize(
+        views: RemoteViews,
+        viewId: Int,
+        normalSp: Float,
+        compactSp: Float,
+        isCompact: Boolean
+    ) {
+        views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, if (isCompact) compactSp else normalSp)
     }
 
     fun paletteFor(theme: WidgetTheme): Palette = when (theme) {
@@ -75,7 +91,7 @@ object WidgetThemeHelper {
 
         val imgPath = preset.imagePath
         if (!imgPath.isNullOrBlank()) {
-            val bmp = decodeScaledBitmap(imgPath, 480)
+            val bmp = getOrDecodeBitmap(imgPath, 480)
             if (bmp != null) {
                 views.setInt(R.id.widget_bg_image, "setColorFilter", 0)
                 views.setImageViewBitmap(R.id.widget_bg_image, bmp)
@@ -98,6 +114,13 @@ object WidgetThemeHelper {
         if (hex.isNullOrBlank()) return null
         val normalized = if (hex.startsWith("#")) hex.trim() else "#${hex.trim()}"
         return runCatching { Color.parseColor(normalized) }.getOrNull()
+    }
+
+    private fun getOrDecodeBitmap(path: String, maxDim: Int): Bitmap? {
+        bitmapCache.get(path)?.let { if (!it.isRecycled) return it }
+        val decoded = decodeScaledBitmap(path, maxDim) ?: return null
+        bitmapCache.put(path, decoded)
+        return decoded
     }
 
     private fun decodeScaledBitmap(path: String, maxDim: Int): Bitmap? = runCatching {

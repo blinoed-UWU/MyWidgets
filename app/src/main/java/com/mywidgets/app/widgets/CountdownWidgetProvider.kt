@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
@@ -22,6 +24,10 @@ class CountdownWidgetProvider : AppWidgetProvider() {
         appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        updateWidget(context, appWidgetManager, appWidgetId)
+    }
+
     companion object {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -33,6 +39,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.COUNTDOWN)
             val event = store.getCountdown()
+            val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val target = DateParser.parseFlexibleDate(event.targetDateIso) ?: LocalDate.now().plusDays(7)
             val days = ChronoUnit.DAYS.between(LocalDate.now(), target).coerceAtLeast(0)
@@ -44,6 +51,10 @@ class CountdownWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.tv_countdown_title, event.title)
             views.setTextViewText(R.id.tv_countdown_days, if (days == 0L) "Сегодня!" else "$days дн.")
             views.setTextViewText(R.id.tv_countdown_date, formattedDate)
+
+            views.setViewVisibility(R.id.tv_countdown_date, if (size.isCompactHeight) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_countdown_days, 24f, 18f, size.isCompactHeight || size.isCompactWidth)
+            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
 
             views.setTextColor(R.id.tv_countdown_title, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_countdown_days, palette.primaryTextColor)

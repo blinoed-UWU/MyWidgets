@@ -17,13 +17,16 @@ object AsciiShapeRenderer {
     private const val HEIGHT = 9
     private const val RAMP = " .:-=+*#%@"
 
+    private val charBufferTL = ThreadLocal.withInitial { CharArray(WIDTH * HEIGHT) }
+    private val zBufferTL = ThreadLocal.withInitial { FloatArray(WIDTH * HEIGHT) }
+
     fun render(
         shape: AsciiShape,
         angleRad: Float,
         diceFace: Int = 6
     ): String {
-        val chars = CharArray(WIDTH * HEIGHT) { ' ' }
-        val zBuf = FloatArray(WIDTH * HEIGHT) { -999f }
+        val chars = charBufferTL.get()!!.apply { fill(' ') }
+        val zBuf = zBufferTL.get()!!.apply { fill(-999f) }
 
         // Forward + slight diagonal rotation
         val rx = angleRad * 0.85f + 0.35f
@@ -112,8 +115,8 @@ object AsciiShapeRenderer {
      */
     fun renderDiceFaceOn(face: Int): String {
         val (tx, ty, tz) = targetAngleForDiceFace(face)
-        val chars = CharArray(WIDTH * HEIGHT) { ' ' }
-        val zBuf = FloatArray(WIDTH * HEIGHT) { -999f }
+        val chars = charBufferTL.get()!!.apply { fill(' ') }
+        val zBuf = zBufferTL.get()!!.apply { fill(-999f) }
         val cosX = cos(tx); val sinX = sin(tx)
         val cosY = cos(ty); val sinY = sin(ty)
         val cosZ = cos(tz); val sinZ = sin(tz)

@@ -119,9 +119,12 @@ class AsciiShapeWidgetProvider : AppWidgetProvider() {
             val preset = store.getPresetForInstance(id, WidgetKind.ASCII_SHAPE)
             val shape = store.getAsciiShape()
             val dice = store.getDiceRollState()
+            val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_ascii_shape)
             val palette = WidgetThemeHelper.applyPreset(views, preset)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_ascii_canvas, 10f, 8f, size.isCompactHeight || size.isCompactWidth)
+            views.setViewVisibility(R.id.tv_ascii_title, if (size.isCompactWidth) android.view.View.GONE else android.view.View.VISIBLE)
 
             val asciiText: String
             val badgeText: String

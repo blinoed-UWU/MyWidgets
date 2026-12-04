@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
@@ -18,19 +20,17 @@ class HabitTrackerWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         val store = WidgetStore(context)
         when (intent.action) {
-            ACTION_PLUS -> {
-                store.incrementCurrentHabit()
-                updateAll(context)
-            }
-            ACTION_NEXT -> {
-                store.cycleNextHabit()
-                updateAll(context)
-            }
+            ACTION_PLUS -> { store.incrementCurrentHabit(); updateAll(context) }
+            ACTION_NEXT -> { store.cycleNextHabit(); updateAll(context) }
         }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        updateWidget(context, appWidgetManager, appWidgetId)
     }
 
     companion object {
@@ -47,12 +47,16 @@ class HabitTrackerWidgetProvider : AppWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.HABIT_TRACKER)
             val habit = store.getCurrentHabit()
+            val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_habit_tracker)
             val palette = WidgetThemeHelper.applyPreset(views, preset)
 
             views.setTextViewText(R.id.tv_habit_name, habit.name)
             views.setTextViewText(R.id.tv_habit_streak, "Серия: ${habit.streak}")
+            views.setViewVisibility(R.id.tv_habit_label, if (size.isCompactHeight) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_habit_name, 16f, 13f, size.isCompactHeight || size.isCompactWidth)
+            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
 
             views.setTextColor(R.id.tv_habit_label, palette.secondaryTextColor)
             views.setTextColor(R.id.btn_habit_next, palette.accentTextColor)
@@ -60,27 +64,32 @@ class HabitTrackerWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.tv_habit_streak, palette.secondaryTextColor)
             views.setTextColor(R.id.btn_habit_plus, palette.accentTextColor)
 
-            val plusPi = PendingIntent.getBroadcast(
-                context, 601,
-                Intent(context, HabitTrackerWidgetProvider::class.java).apply { action = ACTION_PLUS },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            views.setOnClickPendingIntent(
+                R.id.btn_habit_plus,
+                PendingIntent.getBroadcast(
+                    context, 601,
+                    Intent(context, HabitTrackerWidgetProvider::class.java).apply { action = ACTION_PLUS },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             )
-            val nextPi = PendingIntent.getBroadcast(
-                context, 602,
-                Intent(context, HabitTrackerWidgetProvider::class.java).apply { action = ACTION_NEXT },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            views.setOnClickPendingIntent(
+                R.id.btn_habit_next,
+                PendingIntent.getBroadcast(
+                    context, 602,
+                    Intent(context, HabitTrackerWidgetProvider::class.java).apply { action = ACTION_NEXT },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             )
-            val openPi = PendingIntent.getActivity(
-                context, 603,
-                Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                PendingIntent.getActivity(
+                    context, 603,
+                    Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             )
-
-            views.setOnClickPendingIntent(R.id.btn_habit_plus, plusPi)
-            views.setOnClickPendingIntent(R.id.btn_habit_next, nextPi)
-            views.setOnClickPendingIntent(R.id.widget_root, openPi)
 
             manager.updateAppWidget(id, views)
         }
