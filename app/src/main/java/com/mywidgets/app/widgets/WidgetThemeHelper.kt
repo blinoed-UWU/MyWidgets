@@ -1,6 +1,9 @@
 package com.mywidgets.app.widgets
 
 import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -51,29 +54,37 @@ object WidgetThemeHelper {
         views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, if (isCompact) compactSp else normalSp)
     }
 
-    fun paletteFor(theme: WidgetTheme): Palette = when (theme) {
-        WidgetTheme.LIGHT -> Palette(
-            backgroundRes = R.drawable.widget_bg_light,
-            primaryTextColor = Color.parseColor("#111827"),
-            secondaryTextColor = Color.parseColor("#6B7280"),
-            accentTextColor = Color.parseColor("#4C6EF5")
-        )
-        WidgetTheme.DARK -> Palette(
-            backgroundRes = R.drawable.widget_bg_dark,
-            primaryTextColor = Color.parseColor("#F9FAFB"),
-            secondaryTextColor = Color.parseColor("#9CA3AF"),
-            accentTextColor = Color.parseColor("#818CF8")
-        )
-        WidgetTheme.BLUR -> Palette(
-            backgroundRes = R.drawable.widget_bg_blur,
-            primaryTextColor = Color.parseColor("#0F172A"),
-            secondaryTextColor = Color.parseColor("#334155"),
-            accentTextColor = Color.parseColor("#4338CA")
-        )
+    fun resolveTheme(theme: WidgetTheme, context: Context? = null): WidgetTheme {
+        if (theme != WidgetTheme.AUTO) return theme
+        val cfg = context?.resources?.configuration ?: Resources.getSystem().configuration
+        val isNight = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        return if (isNight) WidgetTheme.DARK else WidgetTheme.LIGHT
     }
 
-    fun applyPreset(views: RemoteViews, preset: WidgetPreset): Palette {
-        val base = paletteFor(preset.baseTheme)
+    fun paletteFor(theme: WidgetTheme, context: Context? = null): Palette =
+        when (resolveTheme(theme, context)) {
+            WidgetTheme.LIGHT -> Palette(
+                backgroundRes = R.drawable.widget_bg_light,
+                primaryTextColor = Color.parseColor("#111827"),
+                secondaryTextColor = Color.parseColor("#6B7280"),
+                accentTextColor = Color.parseColor("#4C6EF5")
+            )
+            WidgetTheme.DARK, WidgetTheme.AUTO -> Palette(
+                backgroundRes = R.drawable.widget_bg_dark,
+                primaryTextColor = Color.parseColor("#F9FAFB"),
+                secondaryTextColor = Color.parseColor("#9CA3AF"),
+                accentTextColor = Color.parseColor("#818CF8")
+            )
+            WidgetTheme.BLUR -> Palette(
+                backgroundRes = R.drawable.widget_bg_blur,
+                primaryTextColor = Color.parseColor("#0F172A"),
+                secondaryTextColor = Color.parseColor("#334155"),
+                accentTextColor = Color.parseColor("#4338CA")
+            )
+        }
+
+    fun applyPreset(views: RemoteViews, preset: WidgetPreset, context: Context? = null): Palette {
+        val base = paletteFor(preset.baseTheme, context)
         val primary = parseHex(preset.primaryTextColorHex) ?: base.primaryTextColor
         val secondary = parseHex(preset.secondaryTextColorHex) ?: base.secondaryTextColor
         val accent = parseHex(preset.accentColorHex) ?: base.accentTextColor

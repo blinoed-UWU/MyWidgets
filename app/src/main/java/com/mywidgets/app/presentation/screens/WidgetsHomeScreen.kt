@@ -2,10 +2,12 @@ package com.mywidgets.app.presentation.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,16 +21,18 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +57,13 @@ import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.presentation.components.WidgetThemePreviewCard
-import com.mywidgets.app.presentation.state.loadSnapshot
+import com.mywidgets.app.presentation.state.DashboardSnapshot
+import com.mywidgets.app.presentation.state.loadSnapshotAsync
 import com.mywidgets.app.presentation.state.pinWidget
 import com.mywidgets.app.presentation.state.refreshWidget
 import com.mywidgets.app.widgets.AsciiShapeWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
+import com.mywidgets.app.widgets.FocusTaskWidgetProvider
 import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
 import com.mywidgets.app.widgets.QuickCounterWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
@@ -75,19 +81,35 @@ private enum class WidgetCategory(val label: String) {
 
 private fun WidgetKind.category(): WidgetCategory = when (this) {
     WidgetKind.NEXT_LESSON, WidgetKind.FOCUS_TIMER, WidgetKind.QUICK_NOTE -> WidgetCategory.STUDY
-    WidgetKind.TODO_CHECKLIST, WidgetKind.HABIT_TRACKER, WidgetKind.QUICK_COUNTER, WidgetKind.COUNTDOWN -> WidgetCategory.PRODUCTIVITY
-    WidgetKind.ASCII_SHAPE, WidgetKind.CLOCK, WidgetKind.DAY_PROGRESS, WidgetKind.QUOTE_CALM, WidgetKind.CUSTOM_PYTHON -> WidgetCategory.DESIGN
+    WidgetKind.FOCUS_TASK, WidgetKind.TODO_CHECKLIST, WidgetKind.HABIT_TRACKER,
+    WidgetKind.QUICK_COUNTER, WidgetKind.COUNTDOWN -> WidgetCategory.PRODUCTIVITY
+    WidgetKind.ASCII_SHAPE, WidgetKind.CLOCK, WidgetKind.WEEK_STRIP,
+    WidgetKind.YEAR_PROGRESS, WidgetKind.DEVICE_STATS, WidgetKind.DAY_PROGRESS,
+    WidgetKind.QUOTE_CALM, WidgetKind.CUSTOM_PYTHON -> WidgetCategory.DESIGN
 }
 
 @Composable
 fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
     val context = LocalContext.current
     var snapshotTick by remember { mutableIntStateOf(0) }
-    val snapshot = remember(snapshotTick) { loadSnapshot(store) }
-    var selectedCategory by remember { mutableStateOf(WidgetCategory.ALL) }
+    var snapshotState by remember { mutableStateOf<DashboardSnapshot?>(null) }
 
+    LaunchedEffect(snapshotTick) {
+        snapshotState = loadSnapshotAsync(context, store)
+    }
+
+    val snapshot = snapshotState
+    if (snapshot == null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    var selectedCategory by remember { mutableStateOf(WidgetCategory.ALL) }
     var presetManagerKind by remember { mutableStateOf<WidgetKind?>(null) }
     var showAsciiPicker by remember { mutableStateOf(false) }
+    var showFocusTaskDialog by remember { mutableStateOf(false) }
     var showCounterDialog by remember { mutableStateOf(false) }
     var showNoteDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
@@ -99,6 +121,8 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
         else WidgetKind.entries.filter { it.category() == selectedCategory }
     }
 
+    val colors = MaterialTheme.colorScheme
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -106,16 +130,16 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
         item(key = "bg_engine_card") {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF161922)),
-                border = BorderStroke(1.dp, Color(0xFF252A38))
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.outline)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Фоновый движок и FPS виджетов", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("Живое вращение 3D-фигур и обновление уроков во время игр", fontSize = 11.sp, color = Color(0xFF9CA3AF))
+                        Text("Фоновый движок и FPS виджетов", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onSurface)
+                        Text("Живое вращение 3D-фигур и обновление уроков в фоне", fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                     Switch(
                         checked = snapshot.bgEngineEnabled,
@@ -131,22 +155,18 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
 
         item(key = "category_filter") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(WidgetCategory.entries) { cat ->
+                items(WidgetCategory.entries, key = { it.name }) { cat ->
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
-                        label = { Text(cat.label, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF252E4A),
-                            selectedLabelColor = Color(0xFF8CA6FF)
-                        )
+                        label = { Text(cat.label, fontSize = 12.sp) }
                     )
                 }
             }
         }
 
         items(visibleWidgets, key = { it.id }) { kind ->
-            val currentTheme = snapshot.themes[kind] ?: WidgetTheme.DARK
+            val currentTheme = snapshot.themes[kind] ?: WidgetTheme.AUTO
             val defaultPreset = remember(kind, currentTheme) {
                 WidgetPreset("default_${kind.id}", kind, "Обычный", currentTheme)
             }
@@ -154,8 +174,8 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
 
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF161922)),
-                border = BorderStroke(1.dp, Color(0xFF252A38))
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.outline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -164,12 +184,12 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(kind.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF3F4F6))
+                            Text(kind.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                             Spacer(Modifier.height(2.dp))
-                            Text(kind.subtitle, fontSize = 12.sp, color = Color(0xFF9CA3AF))
+                            Text(kind.subtitle, fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
                         IconButton(onClick = { presetManagerKind = kind }) {
-                            Icon(Icons.Rounded.Palette, contentDescription = "Пресеты", tint = Color(0xFF8CA6FF))
+                            Icon(Icons.Rounded.Palette, contentDescription = "Пресеты", tint = colors.primary)
                         }
                     }
 
@@ -177,11 +197,11 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
                     WidgetThemePreviewCard(preset = defaultPreset, snapshot = snapshot)
 
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        WidgetTheme.entries.forEach { t ->
+                        items(WidgetTheme.entries, key = { it.id }) { t ->
                             FilterChip(
                                 selected = currentTheme == t,
                                 onClick = {
@@ -189,18 +209,14 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
                                     refreshWidget(context, kind)
                                     snapshotTick++
                                 },
-                                label = { Text(t.label, fontSize = 12.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF252E4A),
-                                    selectedLabelColor = Color(0xFF8CA6FF)
-                                )
+                                label = { Text(t.label, fontSize = 11.sp) }
                             )
                         }
                     }
 
                     if (savedCount > 0) {
                         Spacer(Modifier.height(4.dp))
-                        Text("Своих пресетов: $savedCount", fontSize = 11.sp, color = Color(0xFF8CA6FF))
+                        Text("Своих пресетов: $savedCount", fontSize = 11.sp, color = colors.primary)
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -222,6 +238,10 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
                                 onClick = { onNavigateTab(1) },
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("Уроки", fontSize = 12.sp) }
+                            WidgetKind.FOCUS_TASK -> OutlinedButton(
+                                onClick = { showFocusTaskDialog = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Изм.", fontSize = 12.sp) }
                             WidgetKind.ASCII_SHAPE -> OutlinedButton(
                                 onClick = { showAsciiPicker = true },
                                 shape = RoundedCornerShape(12.dp)
@@ -258,6 +278,24 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
         }
     }
 
+    if (showFocusTaskDialog) {
+        var title by remember { mutableStateOf(snapshot.focusTask.title) }
+        AlertDialog(
+            onDismissRequest = { showFocusTaskDialog = false },
+            title = { Text("Главная задача дня") },
+            text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Задача") }, singleLine = true) },
+            confirmButton = {
+                Button(onClick = {
+                    store.saveFocusTask(snapshot.focusTask.copy(title = title.trim(), done = false))
+                    FocusTaskWidgetProvider.updateAll(context)
+                    snapshotTick++
+                    showFocusTaskDialog = false
+                }) { Text("Сохранить") }
+            },
+            dismissButton = { TextButton(onClick = { showFocusTaskDialog = false }) { Text("Отмена") } }
+        )
+    }
+
     if (showAsciiPicker) {
         var selectedShape by remember { mutableStateOf(snapshot.asciiShape) }
         AlertDialog(
@@ -292,9 +330,7 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
         AlertDialog(
             onDismissRequest = { showCounterDialog = false },
             title = { Text("Название счётчика") },
-            text = {
-                OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Например: Подтягивания") }, singleLine = true)
-            },
+            text = { OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Например: Подтягивания") }, singleLine = true) },
             confirmButton = {
                 Button(onClick = {
                     store.setQuickCounterLabel(label)
@@ -408,7 +444,7 @@ fun WidgetsHomeScreen(store: WidgetStore, onNavigateTab: (Int) -> Unit) {
                     Text(
                         text = if (previewDays != null) "Осталось: $previewDays дн." else "Неверный формат даты",
                         fontSize = 12.sp,
-                        color = if (previewDays != null) Color(0xFF8CA6FF) else Color(0xFFF87171)
+                        color = if (previewDays != null) colors.primary else Color(0xFFF87171)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { dateInput = LocalDate.now().plusDays(30).toString() }) { Text("+30д", fontSize = 11.sp) }

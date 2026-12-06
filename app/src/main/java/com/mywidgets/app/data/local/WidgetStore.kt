@@ -2,11 +2,13 @@ package com.mywidgets.app.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.CountdownEvent
 import com.mywidgets.app.domain.model.CustomWidgetScript
 import com.mywidgets.app.domain.model.DicePhase
 import com.mywidgets.app.domain.model.DiceRollState
+import com.mywidgets.app.domain.model.FocusTask
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.HabitItem
 import com.mywidgets.app.domain.model.Lesson
@@ -50,6 +52,35 @@ class WidgetStore(context: Context) {
         private const val KEY_QUICK_COUNTER_LABEL = "quick_counter_label"
         private const val KEY_QUICK_COUNTER_VAL = "quick_counter_val"
         private const val KEY_QUOTE_INDEX = "quote_index"
+        private const val KEY_APP_THEME_MODE = "app_theme_mode"
+        private const val KEY_FOCUS_TASK_TITLE = "focus_task_title"
+        private const val KEY_FOCUS_TASK_DONE = "focus_task_done"
+    }
+
+    // --- App Theme ---
+    fun getAppThemeMode(): AppThemeMode =
+        AppThemeMode.fromId(prefs.getString(KEY_APP_THEME_MODE, AppThemeMode.AUTO.id))
+
+    fun setAppThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_APP_THEME_MODE, mode.id).apply()
+    }
+
+    // --- Focus Task (MIT) ---
+    fun getFocusTask(): FocusTask = FocusTask(
+        title = prefs.getString(KEY_FOCUS_TASK_TITLE, "Сделать главное дело дня") ?: "Сделать главное дело дня",
+        done = prefs.getBoolean(KEY_FOCUS_TASK_DONE, false)
+    )
+
+    fun saveFocusTask(task: FocusTask) {
+        prefs.edit()
+            .putString(KEY_FOCUS_TASK_TITLE, task.title.ifBlank { "Главная задача" })
+            .putBoolean(KEY_FOCUS_TASK_DONE, task.done)
+            .apply()
+    }
+
+    fun toggleFocusTaskDone() {
+        val cur = getFocusTask()
+        saveFocusTask(cur.copy(done = !cur.done))
     }
 
     // --- Background Engine ---
@@ -123,7 +154,7 @@ class WidgetStore(context: Context) {
 
     // --- Default Themes per widget ---
     fun getWidgetTheme(kind: WidgetKind): WidgetTheme {
-        return WidgetTheme.fromId(prefs.getString("theme_${kind.id}", WidgetTheme.DARK.id))
+        return WidgetTheme.fromId(prefs.getString("theme_${kind.id}", WidgetTheme.AUTO.id))
     }
 
     fun setWidgetTheme(kind: WidgetKind, theme: WidgetTheme) {

@@ -1,19 +1,34 @@
 package com.mywidgets.app.domain.model
 
+enum class AppThemeMode(val id: String, val label: String) {
+    AUTO("auto", "Авто"),
+    LIGHT("light", "Светлая"),
+    DARK("dark", "Тёмная");
+
+    companion object {
+        fun fromId(id: String?): AppThemeMode = entries.find { it.id == id } ?: AUTO
+    }
+}
+
 enum class WidgetTheme(val id: String, val label: String) {
+    AUTO("auto", "Авто"),
     LIGHT("light", "Светлая"),
     DARK("dark", "Тёмная"),
     BLUR("blur", "Блюр");
 
     companion object {
-        fun fromId(id: String?): WidgetTheme = entries.find { it.id == id } ?: DARK
+        fun fromId(id: String?): WidgetTheme = entries.find { it.id == id } ?: AUTO
     }
 }
 
 enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     NEXT_LESSON("next_lesson", "Следующий урок", "Урок, кабинет, время, следующий урок и остаток"),
+    FOCUS_TASK("focus_task", "Главная задача дня", "Одна главная цель без лишнего шума с отметкой в тап"),
     ASCII_SHAPE("ascii_shape", "3D ASCII Фигура", "Анимированная 3D-фигура из символов + интерактивная кость"),
     CLOCK("clock", "Минималистичные часы", "Крупное время и дата без лишнего шума"),
+    WEEK_STRIP("week_strip", "Недельная полоса", "Компактная полоса дней недели с текущим днём"),
+    YEAR_PROGRESS("year_progress", "Прогресс года", "Сколько процентов года и месяца уже прошло"),
+    DEVICE_STATS("device_stats", "Состояние устройства", "Заряд батареи, свободная ОЗУ и память"),
     TODO_CHECKLIST("todo_checklist", "Чеклист дня", "До 3 задач с отметкой прямо на рабочем столе"),
     QUICK_COUNTER("quick_counter", "Быстрый счётчик", "Счётчик воды, подходов или страниц (+ / - / сброс)"),
     QUOTE_CALM("quote_calm", "Фокус и вдохновение", "Короткие мысли и напоминание о дыхании"),
@@ -55,13 +70,18 @@ data class WidgetPreset(
     val id: String,
     val kind: WidgetKind,
     val name: String,
-    val baseTheme: WidgetTheme = WidgetTheme.DARK,
+    val baseTheme: WidgetTheme = WidgetTheme.AUTO,
     val bgColorHex: String? = null,
     val primaryTextColorHex: String? = null,
     val secondaryTextColorHex: String? = null,
     val accentColorHex: String? = null,
     val customText: String = "",
     val imagePath: String? = null
+)
+
+data class FocusTask(
+    val title: String = "Закончить главное дело дня",
+    val done: Boolean = false
 )
 
 data class Lesson(

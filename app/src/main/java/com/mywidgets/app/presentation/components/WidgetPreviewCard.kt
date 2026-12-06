@@ -2,6 +2,7 @@ package com.mywidgets.app.presentation.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,46 +28,50 @@ import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
-import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
-import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.presentation.state.DashboardSnapshot
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
-import java.util.Locale
+
+private val CardShape = RoundedCornerShape(18.dp)
+private val ProgressShape = RoundedCornerShape(4.dp)
+private val BlurBrush = Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x66DDE5F5)))
+private val LightBgModifier = Modifier
+    .background(Color.White, CardShape)
+    .border(1.dp, Color(0x18000000), CardShape)
+private val DarkBgModifier = Modifier
+    .background(Color(0xFF101218), CardShape)
+    .border(1.dp, Color(0x28FFFFFF), CardShape)
+private val BlurBgModifier = Modifier
+    .background(BlurBrush, CardShape)
+    .border(1.dp, Color(0xAAFFFFFF), CardShape)
 
 @Composable
 fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
+    val systemDark = isSystemInDarkTheme()
+    val resolvedTheme = when (preset.baseTheme) {
+        WidgetTheme.AUTO -> if (systemDark) WidgetTheme.DARK else WidgetTheme.LIGHT
+        else -> preset.baseTheme
+    }
+
     val customBg = parseComposeColor(preset.bgColorHex)
     val bgModifier = when {
         customBg != null -> Modifier
-            .background(customBg, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(18.dp))
-        preset.baseTheme == WidgetTheme.LIGHT -> Modifier
-            .background(Color.White, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x18000000), RoundedCornerShape(18.dp))
-        preset.baseTheme == WidgetTheme.DARK -> Modifier
-            .background(Color(0xFF101218), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(18.dp))
-        else -> Modifier
-            .background(
-                Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x66DDE5F5))),
-                RoundedCornerShape(18.dp)
-            )
-            .border(1.dp, Color(0xAAFFFFFF), RoundedCornerShape(18.dp))
+            .background(customBg, CardShape)
+            .border(1.dp, Color(0x33FFFFFF), CardShape)
+        resolvedTheme == WidgetTheme.LIGHT -> LightBgModifier
+        resolvedTheme == WidgetTheme.DARK -> DarkBgModifier
+        else -> BlurBgModifier
     }
+
     val primaryColor = parseComposeColor(preset.primaryTextColorHex)
-        ?: if (preset.baseTheme == WidgetTheme.DARK) Color(0xFFF9FAFB) else Color(0xFF111827)
+        ?: if (resolvedTheme == WidgetTheme.DARK) Color(0xFFF9FAFB) else Color(0xFF111827)
     val secondaryColor = parseComposeColor(preset.secondaryTextColorHex)
-        ?: if (preset.baseTheme == WidgetTheme.DARK) Color(0xFF9CA3AF) else Color(0xFF4B5563)
+        ?: if (resolvedTheme == WidgetTheme.DARK) Color(0xFF9CA3AF) else Color(0xFF4B5563)
     val accentColor = parseComposeColor(preset.accentColorHex)
-        ?: if (preset.baseTheme == WidgetTheme.DARK) Color(0xFF818CF8) else Color(0xFF4338CA)
+        ?: if (resolvedTheme == WidgetTheme.DARK) Color(0xFF818CF8) else Color(0xFF4338CA)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(CardShape)
             .then(bgModifier)
             .padding(14.dp)
     ) {
@@ -90,17 +94,24 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                         Text("Далее: ${next.subject} (${next.startTime})", fontSize = 11.sp, color = secondaryColor)
                     }
                 }
+                WidgetKind.FOCUS_TASK -> {
+                    Text("Главная задача", fontSize = 11.sp, color = secondaryColor)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "${if (snapshot.focusTask.done) "●" else "○"}  ${snapshot.focusTask.title}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (snapshot.focusTask.done) secondaryColor else primaryColor
+                    )
+                }
                 WidgetKind.ASCII_SHAPE -> {
-                    val previewAscii = remember(snapshot.asciiShape) {
-                        AsciiShapeRenderer.render(snapshot.asciiShape, 0.45f, 6)
-                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(snapshot.asciiShape.label, fontSize = 11.sp, color = secondaryColor)
                         Text(if (snapshot.asciiShape == AsciiShape.DICE) "Бросить" else "3D", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        previewAscii,
+                        snapshot.previewAscii,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 9.sp,
                         lineHeight = 10.sp,
@@ -108,9 +119,27 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                     )
                 }
                 WidgetKind.CLOCK -> {
-                    val now = LocalDateTime.now()
-                    Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale("ru"))), fontSize = 12.sp, color = secondaryColor)
+                    Text(snapshot.clockTime, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                    Text(snapshot.clockDate, fontSize = 12.sp, color = secondaryColor)
+                }
+                WidgetKind.WEEK_STRIP -> {
+                    Text(snapshot.weekTitle, fontSize = 11.sp, color = secondaryColor)
+                    Spacer(Modifier.height(4.dp))
+                    Text(snapshot.weekStrip, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                }
+                WidgetKind.YEAR_PROGRESS -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(snapshot.yearLabel, fontSize = 11.sp, color = secondaryColor)
+                        Text("Мес: ${snapshot.monthProgressPct}%", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Год: ${(snapshot.yearProgressPct * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = { snapshot.yearProgressPct }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape))
+                }
+                WidgetKind.DEVICE_STATS -> {
+                    Text("Устройство", fontSize = 11.sp, color = secondaryColor)
+                    Text("Заряд: ${snapshot.batteryPct}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                    Text("ОЗУ: ${snapshot.freeRamGb} ГБ · Диск: ${snapshot.freeDiskGb} ГБ", fontSize = 11.sp, color = accentColor)
                 }
                 WidgetKind.TODO_CHECKLIST -> {
                     Text("Чеклист дня", fontSize = 11.sp, color = secondaryColor)
@@ -127,11 +156,9 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                     Text(snapshot.quote.first, fontSize = 13.sp, color = primaryColor, maxLines = 2)
                 }
                 WidgetKind.DAY_PROGRESS -> {
-                    val now = LocalDateTime.now()
-                    val pct = ((now.hour * 60 + now.minute) / 1440f).coerceIn(0f, 1f)
-                    Text("День: ${(pct * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                    Text("День: ${(snapshot.dayProgressPct * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
                     Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)))
+                    LinearProgressIndicator(progress = { snapshot.dayProgressPct }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape))
                 }
                 WidgetKind.HABIT_TRACKER -> {
                     Text("Привычка", fontSize = 11.sp, color = secondaryColor)
@@ -139,10 +166,8 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                     Text("Серия: ${snapshot.habit.streak} · [+1]", fontSize = 12.sp, color = accentColor)
                 }
                 WidgetKind.COUNTDOWN -> {
-                    val target = DateParser.parseFlexibleDate(snapshot.countdown.targetDateIso) ?: LocalDate.now().plusDays(7)
-                    val days = ChronoUnit.DAYS.between(LocalDate.now(), target).coerceAtLeast(0)
                     Text(snapshot.countdown.title, fontSize = 12.sp, color = secondaryColor)
-                    Text(if (days == 0L) "Сегодня!" else "$days дн.", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                    Text(if (snapshot.countdownDays == 0L) "Сегодня!" else "${snapshot.countdownDays} дн.", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor)
                 }
                 WidgetKind.FOCUS_TIMER -> {
                     val st = snapshot.timerState

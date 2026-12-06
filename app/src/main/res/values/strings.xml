@@ -2,8 +2,12 @@
 <resources>
     <string name="app_name">MyWidgets</string>
     <string name="widget_next_lesson_desc">Текущий или следующий урок, кабинет, время до начала/конца и остаток уроков</string>
+    <string name="widget_focus_task_desc">Одна главная задача дня с отметкой в одно нажатие</string>
     <string name="widget_ascii_shape_desc">3D ASCII фигура (круг, куб, кость, шоколад и др.) с анимацией и броском кости</string>
     <string name="widget_clock_desc">Минималистичные крупные часы и дата</string>
+    <string name="widget_week_strip_desc">Недельная полоса дней с выделением сегодняшнего дня</string>
+    <string name="widget_year_progress_desc">Прогресс года и месяца в процентах</string>
+    <string name="widget_device_stats_desc">Заряд батареи, свободная ОЗУ и память устройства</string>
     <string name="widget_todo_checklist_desc">Чеклист дня с отметкой задач прямо на экране</string>
     <string name="widget_quick_counter_desc">Быстрый счётчик (+ / - / сброс) на рабочем столе</string>
     <string name="widget_quote_calm_desc">Фокус-мысли и напоминание о дыхании</string>

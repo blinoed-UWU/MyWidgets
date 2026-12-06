@@ -22,6 +22,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+object AppVisibility {
+    val isForeground = AtomicBoolean(false)
+}
 
 class WidgetEngineService : Service() {
 
@@ -60,8 +65,10 @@ class WidgetEngineService : Service() {
 
                 val now = System.currentTimeMillis()
                 val screenOn = powerManager.isInteractive
+                val inApp = AppVisibility.isForeground.get()
 
-                if (screenOn && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
+                // Pause heavy 110ms RemoteViews ticks while user is scrolling inside MainActivity
+                if (screenOn && !inApp && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
                     AsciiShapeWidgetProvider.tickFrame(applicationContext)
                 }
 
@@ -72,7 +79,7 @@ class WidgetEngineService : Service() {
                     ClockWidgetProvider.updateAll(applicationContext)
                 }
 
-                val frameDelay = if (screenOn && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
+                val frameDelay = if (screenOn && !inApp && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
                     if (AsciiShapeWidgetProvider.isDiceRolling(applicationContext)) 80L else 110L
                 } else {
                     1500L

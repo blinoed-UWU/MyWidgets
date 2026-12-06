@@ -1,14 +1,21 @@
 package com.mywidgets.app.presentation.state
 
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.StatFs
 import android.widget.Toast
 import androidx.compose.runtime.Immutable
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.CountdownEvent
 import com.mywidgets.app.domain.model.CustomWidgetScript
+import com.mywidgets.app.domain.model.FocusTask
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.HabitItem
 import com.mywidgets.app.domain.model.NextLessonSummary
@@ -16,12 +23,16 @@ import com.mywidgets.app.domain.model.QuickNote
 import com.mywidgets.app.domain.model.TodoItem
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetTheme
+import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
+import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
 import com.mywidgets.app.widgets.AsciiShapeWidgetProvider
 import com.mywidgets.app.widgets.ClockWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
 import com.mywidgets.app.widgets.CustomScriptWidgetProvider
 import com.mywidgets.app.widgets.DayProgressWidgetProvider
+import com.mywidgets.app.widgets.DeviceStatsWidgetProvider
+import com.mywidgets.app.widgets.FocusTaskWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
 import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
@@ -29,50 +40,122 @@ import com.mywidgets.app.widgets.QuickCounterWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
 import com.mywidgets.app.widgets.QuoteCalmWidgetProvider
 import com.mywidgets.app.widgets.TodoChecklistWidgetProvider
+import com.mywidgets.app.widgets.WeekStripWidgetProvider
+import com.mywidgets.app.widgets.YearProgressWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 @Immutable
 data class DashboardSnapshot(
     val themes: Map<WidgetKind, WidgetTheme>,
     val presetCounts: Map<WidgetKind, Int>,
     val nextLesson: NextLessonSummary,
+    val focusTask: FocusTask,
     val asciiShape: AsciiShape,
+    val previewAscii: String,
+    val clockTime: String,
+    val clockDate: String,
+    val dayProgressPct: Float,
+    val yearLabel: String,
+    val yearProgressPct: Float,
+    val monthProgressPct: Int,
+    val weekTitle: String,
+    val weekStrip: String,
+    val batteryPct: Int,
+    val freeRamGb: String,
+    val freeDiskGb: String,
     val todos: List<TodoItem>,
     val counterLabel: String,
     val counterValue: Int,
     val quote: Pair<String, String>,
     val habit: HabitItem,
     val countdown: CountdownEvent,
+    val countdownDays: Long,
     val timerState: FocusTimerState,
     val quickNote: QuickNote,
     val activeScript: CustomWidgetScript,
     val bgEngineEnabled: Boolean
 )
 
-fun loadSnapshot(store: WidgetStore): DashboardSnapshot {
-    val allPresets = store.getAllPresets()
-    return DashboardSnapshot(
-        themes = WidgetKind.entries.associateWith { store.getWidgetTheme(it) },
-        presetCounts = WidgetKind.entries.associateWith { k -> allPresets.count { it.kind == k } },
-        nextLesson = GetNextLessonUseCase()(store.getLessons()),
-        asciiShape = store.getAsciiShape(),
-        todos = store.getTodos().take(3),
-        counterLabel = store.getQuickCounterLabel(),
-        counterValue = store.getQuickCounterValue(),
-        quote = store.getCurrentQuote(),
-        habit = store.getCurrentHabit(),
-        countdown = store.getCountdown(),
-        timerState = store.getFocusTimerState(),
-        quickNote = store.getCurrentQuickNote(),
-        activeScript = store.getActiveScript(),
-        bgEngineEnabled = store.isBackgroundEngineEnabled()
-    )
-}
+private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+private val dateFmt = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale("ru"))
+private val monthYearFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
+private val weekDaysRu = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSnapshot =
+    withContext(Dispatchers.Default) {
+        val allPresets = store.getAllPresets()
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate()
+        val asciiShape = store.getAsciiShape()
+
+        val bs = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val lvl = bs?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 100
+        val scale = bs?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val batteryPct = if (lvl >= 0 && scale > 0) (lvl * 100) / scale else 100
+
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val freeRam = String.format(Locale.US, "%.1f", mi.availMem / (1024.0 * 1024.0 * 1024.0))
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val freeDisk = String.format(Locale.US, "%.0f", stat.availableBytes / (1024.0 * 1024.0 * 1024.0))
+
+        val countdown = store.getCountdown()
+        val target = DateParser.parseFlexibleDate(countdown.targetDateIso) ?: today.plusDays(7)
+        val countdownDays = ChronoUnit.DAYS.between(today, target).coerceAtLeast(0)
+
+        val dow = today.dayOfWeek.value
+        val strip = weekDaysRu.mapIndexed { idx, label ->
+            if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
+        }.joinToString(" ")
+
+        DashboardSnapshot(
+            themes = WidgetKind.entries.associateWith { store.getWidgetTheme(it) },
+            presetCounts = WidgetKind.entries.associateWith { k -> allPresets.count { it.kind == k } },
+            nextLesson = GetNextLessonUseCase()(store.getLessons(), now),
+            focusTask = store.getFocusTask(),
+            asciiShape = asciiShape,
+            previewAscii = AsciiShapeRenderer.render(asciiShape, 0.45f, 6),
+            clockTime = now.format(timeFmt),
+            clockDate = now.format(dateFmt),
+            dayProgressPct = ((now.hour * 60 + now.minute) / 1440f).coerceIn(0f, 1f),
+            yearLabel = today.year.toString(),
+            yearProgressPct = ((today.dayOfYear.toFloat()) / today.lengthOfYear()).coerceIn(0f, 1f),
+            monthProgressPct = ((today.dayOfMonth * 100.0) / today.lengthOfMonth()).toInt().coerceIn(0, 100),
+            weekTitle = today.format(monthYearFmt).replaceFirstChar { it.uppercase() },
+            weekStrip = strip,
+            batteryPct = batteryPct,
+            freeRamGb = freeRam,
+            freeDiskGb = freeDisk,
+            todos = store.getTodos().take(3),
+            counterLabel = store.getQuickCounterLabel(),
+            counterValue = store.getQuickCounterValue(),
+            quote = store.getCurrentQuote(),
+            habit = store.getCurrentHabit(),
+            countdown = countdown,
+            countdownDays = countdownDays,
+            timerState = store.getFocusTimerState(),
+            quickNote = store.getCurrentQuickNote(),
+            activeScript = store.getActiveScript(),
+            bgEngineEnabled = store.isBackgroundEngineEnabled()
+        )
+    }
 
 fun refreshWidget(context: Context, kind: WidgetKind) {
     when (kind) {
         WidgetKind.NEXT_LESSON -> NextLessonWidgetProvider.updateAll(context)
+        WidgetKind.FOCUS_TASK -> FocusTaskWidgetProvider.updateAll(context)
         WidgetKind.ASCII_SHAPE -> AsciiShapeWidgetProvider.updateAll(context)
         WidgetKind.CLOCK -> ClockWidgetProvider.updateAll(context)
+        WidgetKind.WEEK_STRIP -> WeekStripWidgetProvider.updateAll(context)
+        WidgetKind.YEAR_PROGRESS -> YearProgressWidgetProvider.updateAll(context)
+        WidgetKind.DEVICE_STATS -> DeviceStatsWidgetProvider.updateAll(context)
         WidgetKind.TODO_CHECKLIST -> TodoChecklistWidgetProvider.updateAll(context)
         WidgetKind.QUICK_COUNTER -> QuickCounterWidgetProvider.updateAll(context)
         WidgetKind.QUOTE_CALM -> QuoteCalmWidgetProvider.updateAll(context)
@@ -85,6 +168,10 @@ fun refreshWidget(context: Context, kind: WidgetKind) {
     }
 }
 
+fun refreshAllWidgets(context: Context) {
+    WidgetKind.entries.forEach { refreshWidget(context, it) }
+}
+
 fun pinWidget(context: Context, store: WidgetStore, kind: WidgetKind, presetId: String?) {
     val manager = AppWidgetManager.getInstance(context)
     if (!manager.isRequestPinAppWidgetSupported) {
@@ -94,8 +181,12 @@ fun pinWidget(context: Context, store: WidgetStore, kind: WidgetKind, presetId: 
     store.setPendingPresetForPin(kind, presetId)
     val cls = when (kind) {
         WidgetKind.NEXT_LESSON -> NextLessonWidgetProvider::class.java
+        WidgetKind.FOCUS_TASK -> FocusTaskWidgetProvider::class.java
         WidgetKind.ASCII_SHAPE -> AsciiShapeWidgetProvider::class.java
         WidgetKind.CLOCK -> ClockWidgetProvider::class.java
+        WidgetKind.WEEK_STRIP -> WeekStripWidgetProvider::class.java
+        WidgetKind.YEAR_PROGRESS -> YearProgressWidgetProvider::class.java
+        WidgetKind.DEVICE_STATS -> DeviceStatsWidgetProvider::class.java
         WidgetKind.TODO_CHECKLIST -> TodoChecklistWidgetProvider::class.java
         WidgetKind.QUICK_COUNTER -> QuickCounterWidgetProvider::class.java
         WidgetKind.QUOTE_CALM -> QuoteCalmWidgetProvider::class.java

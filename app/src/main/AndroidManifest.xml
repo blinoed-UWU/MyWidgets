@@ -78,6 +78,54 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.FocusTaskWidgetProvider"
+            android:exported="true"
+            android:label="Главная задача дня">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_task_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.YearProgressWidgetProvider"
+            android:exported="true"
+            android:label="Прогресс года">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/year_progress_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.WeekStripWidgetProvider"
+            android:exported="true"
+            android:label="Недельная полоса">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/week_strip_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DeviceStatsWidgetProvider"
+            android:exported="true"
+            android:label="Состояние устройства">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/device_stats_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.AsciiShapeWidgetProvider"
             android:exported="true"
             android:label="3D ASCII Фигура">

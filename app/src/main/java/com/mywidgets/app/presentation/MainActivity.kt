@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Widgets
@@ -30,7 +33,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,7 +49,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,10 +57,13 @@ import com.mywidgets.app.BuildConfig
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.data.remote.GitHubUpdater
 import com.mywidgets.app.data.remote.ReleaseInfo
+import com.mywidgets.app.data.service.AppVisibility
 import com.mywidgets.app.data.service.WidgetEngineService
+import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.presentation.screens.PythonStudioScreen
 import com.mywidgets.app.presentation.screens.ScheduleScreen
 import com.mywidgets.app.presentation.screens.WidgetsHomeScreen
+import com.mywidgets.app.presentation.state.refreshAllWidgets
 import com.mywidgets.app.presentation.theme.MyWidgetsTheme
 import kotlinx.coroutines.launch
 
@@ -78,13 +82,36 @@ class MainActivity : ComponentActivity() {
         WidgetEngineService.start(this)
 
         setContent {
-            MyWidgetsTheme {
+            val context = LocalContext.current
+            val store = remember { WidgetStore(context) }
+            var appThemeMode by remember { mutableStateOf(store.getAppThemeMode()) }
+
+            MyWidgetsTheme(mode = appThemeMode) {
                 MyWidgetsApp(
                     selectedTab = openTabState,
-                    onTabSelected = { openTabState = it }
+                    onTabSelected = { openTabState = it },
+                    appThemeMode = appThemeMode,
+                    onCycleAppTheme = {
+                        val all = AppThemeMode.entries
+                        val next = all[(all.indexOf(appThemeMode) + 1) % all.size]
+                        store.setAppThemeMode(next)
+                        appThemeMode = next
+                        refreshAllWidgets(context)
+                        Toast.makeText(context, "Тема: ${next.label}", Toast.LENGTH_SHORT).show()
+                    }
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppVisibility.isForeground.set(true)
+    }
+
+    override fun onStop() {
+        AppVisibility.isForeground.set(false)
+        super.onStop()
     }
 
     private fun requestHighestRefreshRate() {
@@ -118,11 +145,17 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyWidgetsApp(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+fun MyWidgetsApp(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    appThemeMode: AppThemeMode,
+    onCycleAppTheme: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { WidgetStore(context) }
     val updater = remember { GitHubUpdater() }
+    val colors = MaterialTheme.colorScheme
 
     var pendingRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var isUpdating by remember { mutableStateOf(false) }
@@ -135,12 +168,12 @@ fun MyWidgetsApp(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.background,
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0D0F14),
-                    titleContentColor = Color(0xFFF3F4F6)
+                    containerColor = colors.background,
+                    titleContentColor = colors.onBackground
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -153,10 +186,20 @@ fun MyWidgetsApp(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = Color(0xFF6C8CFF))
+                        Text("v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = colors.primary)
                     }
                 },
                 actions = {
+                    IconButton(onClick = onCycleAppTheme) {
+                        Icon(
+                            imageVector = when (appThemeMode) {
+                                AppThemeMode.AUTO -> Icons.Rounded.BrightnessAuto
+                                AppThemeMode.LIGHT -> Icons.Rounded.LightMode
+                                AppThemeMode.DARK -> Icons.Rounded.DarkMode
+                            },
+                            contentDescription = "Тема: ${appThemeMode.label}"
+                        )
+                    }
                     IconButton(onClick = {
                         scope.launch {
                             Toast.makeText(context, "Проверяю обновления...", Toast.LENGTH_SHORT).show()
@@ -177,34 +220,24 @@ fun MyWidgetsApp(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF12151E)) {
-                val itemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFF6C8CFF),
-                    selectedTextColor = Color(0xFF6C8CFF),
-                    unselectedIconColor = Color(0xFF9CA3AF),
-                    unselectedTextColor = Color(0xFF9CA3AF),
-                    indicatorColor = Color(0xFF202432)
-                )
+            NavigationBar(containerColor = colors.surface) {
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { onTabSelected(0) },
                     icon = { Icon(Icons.Rounded.Widgets, null) },
-                    label = { Text("Виджеты") },
-                    colors = itemColors
+                    label = { Text("Виджеты") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { onTabSelected(1) },
                     icon = { Icon(Icons.Rounded.Schedule, null) },
-                    label = { Text("Уроки") },
-                    colors = itemColors
+                    label = { Text("Уроки") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { onTabSelected(2) },
                     icon = { Icon(Icons.Rounded.Code, null) },
-                    label = { Text("Python") },
-                    colors = itemColors
+                    label = { Text("Python") }
                 )
             }
         }
@@ -227,14 +260,14 @@ fun MyWidgetsApp(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                     Text(
                         release.notes.ifBlank { "Вышла новая версия MyWidgets на GitHub." },
                         fontSize = 13.sp,
-                        color = Color(0xFFD1D5DB)
+                        color = colors.onSurfaceVariant
                     )
                     if (isUpdating) {
                         LinearProgressIndicator(
                             progress = { downloadProgress },
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("Загрузка ${(downloadProgress * 100).toInt()}%...", fontSize = 12.sp, color = Color(0xFF8CA6FF))
+                        Text("Загрузка ${(downloadProgress * 100).toInt()}%...", fontSize = 12.sp, color = colors.primary)
                     }
                 }
             },
