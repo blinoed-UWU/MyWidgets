@@ -2,6 +2,9 @@ package com.mywidgets.app.data.remote
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.mywidgets.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -79,14 +82,33 @@ class GitHubUpdater {
         onProgress: (Float) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(permIntent)
+                throw IllegalStateException("Разрешите установку из этого источника и нажмите «Установить» снова")
+            }
+
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
             val apkFile = File(updatesDir, "MyWidgets-latest.apk")
+            if (apkFile.exists()) apkFile.delete()
+
             val conn = (URL(downloadUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 20_000
                 readTimeout = 45_000
                 instanceFollowRedirects = true
             }
+            if (conn.responseCode !in 200..299) {
+                throw IllegalStateException("Ошибка загрузки APK (${conn.responseCode})")
+            }
+
             val total = conn.contentLength.takeIf { it > 0 } ?: 1
             var downloaded = 0L
             conn.inputStream.use { input ->

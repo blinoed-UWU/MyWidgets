@@ -12,20 +12,11 @@ android {
         applicationId = "com.mywidgets.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
 
         vectorDrawables {
             useSupportLibrary = true
-        }
-    }
-
-    signingConfigs {
-        create("release") {
-            storeFile = file("mywidgets-release.jks")
-            storePassword = "mywidgets123"
-            keyAlias = "mywidgets"
-            keyPassword = "mywidgets123"
         }
     }
 
@@ -33,7 +24,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
