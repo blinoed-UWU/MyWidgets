@@ -2,32 +2,25 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
 
-class QuoteCalmWidgetProvider : AppWidgetProvider() {
+class QuoteCalmWidgetProvider : BaseWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+    override fun onCustomAction(context: Context, intent: Intent) {
         if (intent.action == ACTION_NEXT_QUOTE) {
             WidgetStore(context).cycleNextQuote()
             updateAll(context)
         }
     }
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -37,7 +30,7 @@ class QuoteCalmWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, QuoteCalmWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -47,13 +40,12 @@ class QuoteCalmWidgetProvider : AppWidgetProvider() {
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_quote_calm)
-            val palette = WidgetThemeHelper.applyPreset(views, preset)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             views.setTextViewText(R.id.tv_quote_tag, tag)
             views.setTextViewText(R.id.tv_quote_text, quote)
-            views.setViewVisibility(R.id.tv_quote_tag, if (size.isCompactHeight) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_quote_text, 13f, 11f, size.isCompactHeight || size.isCompactWidth)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            views.setViewVisibility(R.id.tv_quote_tag, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_quote_text, 13f, 10.5f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
 
             views.setTextColor(R.id.tv_quote_tag, palette.accentTextColor)
             views.setTextColor(R.id.tv_quote_text, palette.primaryTextColor)

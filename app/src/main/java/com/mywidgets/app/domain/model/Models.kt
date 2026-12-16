@@ -23,6 +23,10 @@ enum class WidgetTheme(val id: String, val label: String) {
 
 enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     NEXT_LESSON("next_lesson", "Следующий урок", "Урок, кабинет, время, следующий урок и остаток"),
+    DAILY_SCHEDULE("daily_schedule", "Расписание на день", "Все уроки дня со временем, кабинетами и текущим уроком"),
+    WEATHER_MINIMAL("weather_minimal", "Погода без шума", "Температура, ощущения, ветер и город без лишней графики"),
+    MONTH_DOT_MATRIX("month_dot_matrix", "Матрица месяца", "Точечная сетка дней месяца в стиле минимализма"),
+    QUICK_LAUNCH("quick_launch", "Текстовый док", "Быстрый запуск до 4 выбранных приложений без ярких иконок"),
     FOCUS_TASK("focus_task", "Главная задача дня", "Одна главная цель без лишнего шума с отметкой в тап"),
     ASCII_SHAPE("ascii_shape", "3D ASCII Фигура", "Анимированная 3D-фигура из символов + интерактивная кость"),
     CLOCK("clock", "Минималистичные часы", "Крупное время и дата без лишнего шума"),
@@ -33,11 +37,11 @@ enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     QUICK_COUNTER("quick_counter", "Быстрый счётчик", "Счётчик воды, подходов или страниц (+ / - / сброс)"),
     QUOTE_CALM("quote_calm", "Фокус и вдохновение", "Короткие мысли и напоминание о дыхании"),
     DAY_PROGRESS("day_progress", "Прогресс дня", "Сколько процентов дня прошло, дата и заряд батареи"),
-    HABIT_TRACKER("habit_tracker", "Трекер привычек", "Счётчик серий и отметка в одно нажатие"),
+    HABIT_TRACKER("habit_tracker", "Трекер привычек", "Счётчик серий и отметка дня в одно нажатие"),
     COUNTDOWN("countdown", "Обратный отсчёт", "Дни до важного события: каникул, экзамена или поездки"),
-    FOCUS_TIMER("focus_timer", "Фокус-таймер", "Минималистичный помодоро-таймер 25:00"),
+    FOCUS_TIMER("focus_timer", "Фокус-таймер", "Живой помодоро-таймер с обратным отсчётом по секундам"),
     QUICK_NOTE("quick_note", "Быстрая заметка", "Шпаргалка, формула или задача с переключением"),
-    CUSTOM_PYTHON("custom_python", "Python-виджет", "Ваш собственный виджет на Python-скрипте")
+    CUSTOM_PYTHON("custom_python", "Python-виджет", "Ваш собственный живой виджет на Python-скрипте")
 }
 
 enum class AsciiShape(val id: String, val label: String) {
@@ -102,6 +106,12 @@ data class NextLessonSummary(
     val dayLabel: String
 )
 
+data class DayScheduleSummary(
+    val dayLabel: String,
+    val lessons: List<Lesson>,
+    val activeLessonId: String?
+)
+
 data class TodoItem(
     val id: String,
     val text: String,
@@ -139,6 +149,31 @@ data class QuickNote(
 
 data class FocusTimerState(
     val isRunning: Boolean = false,
+    val durationSeconds: Int = 25 * 60,
     val remainingSeconds: Int = 25 * 60,
+    val endEpochMs: Long = 0L,
     val completedSessions: Int = 0
+) {
+    fun computeRemainingSeconds(nowEpochMs: Long = System.currentTimeMillis()): Int =
+        if (isRunning && endEpochMs > 0L) {
+            ((endEpochMs - nowEpochMs + 999L) / 1000L).toInt().coerceAtLeast(0)
+        } else {
+            remainingSeconds.coerceAtLeast(0)
+        }
+}
+
+data class WeatherSnapshot(
+    val city: String = "Москва",
+    val latitude: Double = 55.7558,
+    val longitude: Double = 37.6173,
+    val temperatureC: Double = 0.0,
+    val feelsLikeC: Double = 0.0,
+    val windSpeedMs: Double = 0.0,
+    val weatherCode: Int = 0,
+    val updatedAtEpochMs: Long = 0L
+)
+
+data class QuickLaunchShortcut(
+    val label: String,
+    val packageName: String
 )

@@ -2,11 +2,9 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
@@ -14,10 +12,9 @@ import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.presentation.MainActivity
 
-class QuickCounterWidgetProvider : AppWidgetProvider() {
+class QuickCounterWidgetProvider : BaseWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+    override fun onCustomAction(context: Context, intent: Intent) {
         val store = WidgetStore(context)
         when (intent.action) {
             ACTION_PLUS -> { store.adjustQuickCounter(1); updateAll(context) }
@@ -26,11 +23,7 @@ class QuickCounterWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -42,7 +35,7 @@ class QuickCounterWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, QuickCounterWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -50,13 +43,13 @@ class QuickCounterWidgetProvider : AppWidgetProvider() {
             val preset = store.getPresetForInstance(id, WidgetKind.QUICK_COUNTER)
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
             val views = RemoteViews(context.packageName, R.layout.widget_quick_counter)
-            val palette = WidgetThemeHelper.applyPreset(views, preset)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             views.setTextViewText(R.id.tv_counter_label, store.getQuickCounterLabel())
             views.setTextViewText(R.id.tv_counter_value, store.getQuickCounterValue().toString())
-            views.setViewVisibility(R.id.btn_counter_reset, if (size.isCompactWidth) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_counter_value, 26f, 18f, size.isCompactHeight || size.isCompactWidth)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            views.setViewVisibility(R.id.tv_counter_label, if (size.isTiny) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.btn_counter_reset, if (size.isTiny || size.isCompactWidth) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_counter_value, 26f, 18f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
 
             views.setTextColor(R.id.tv_counter_label, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_counter_value, palette.primaryTextColor)

@@ -5,13 +5,21 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="ru.mos.school" />
         <package android:name="ru.gosuslugi.myschool" />
         <package android:name="ru.edu.myschool" />
+        <package android:name="ru.dnevnik.mos" />
+        <package android:name="ru.dnevnik.app" />
+        <package android:name="com.eljur.client" />
+        <package android:name="ru.sberbank.school" />
     </queries>
 
     <application
@@ -34,11 +42,23 @@
 
         <activity
             android:name=".presentation.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".presentation.WidgetConfigureActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.MyWidgets">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
 
@@ -55,13 +75,22 @@
         <service
             android:name=".data.service.WidgetEngineService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="live_home_screen_widget_animation_and_schedule_sync" />
+        </service>
 
         <receiver
             android:name=".data.service.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -75,6 +104,54 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/next_lesson_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.DailyScheduleWidgetProvider"
+            android:exported="true"
+            android:label="Расписание на день">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/daily_schedule_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.WeatherWidgetProvider"
+            android:exported="true"
+            android:label="Погода без шума">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weather_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MonthDotMatrixWidgetProvider"
+            android:exported="true"
+            android:label="Матрица месяца">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/month_dot_matrix_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.QuickLaunchWidgetProvider"
+            android:exported="true"
+            android:label="Текстовый док">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_launch_widget_info" />
         </receiver>
 
         <receiver

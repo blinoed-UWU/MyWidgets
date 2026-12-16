@@ -2,6 +2,7 @@ package com.mywidgets.app.presentation.screens
 
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,6 +59,7 @@ import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.presentation.components.WidgetThemePreviewCard
 import com.mywidgets.app.presentation.state.DashboardSnapshot
+import com.mywidgets.app.presentation.state.getActiveWidgetIds
 import com.mywidgets.app.presentation.state.pinWidget
 import com.mywidgets.app.presentation.state.refreshWidget
 import java.io.File
@@ -71,8 +74,10 @@ fun PresetManagerDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     var presets by remember { mutableStateOf(store.getPresets(kind)) }
     var editingPreset by remember { mutableStateOf<WidgetPreset?>(null) }
+    val activeIds = remember(kind) { getActiveWidgetIds(context, kind) }
 
     if (editingPreset != null) {
         PresetEditorDialog(
@@ -101,15 +106,15 @@ fun PresetManagerDialog(
                 Text(
                     "Можно добавить на рабочий стол одновременно и обычный виджет, и несколько своих пресетов.",
                     fontSize = 12.sp,
-                    color = Color(0xFF9CA3AF)
+                    color = colors.onSurfaceVariant
                 )
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202432))) {
+                Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Обычный пресет", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                        Text("Обычный пресет", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, color = colors.onSurface)
                         Button(onClick = { pinWidget(context, store, kind, null) }) {
                             Text("На экран", fontSize = 12.sp)
                         }
@@ -117,12 +122,12 @@ fun PresetManagerDialog(
                 }
 
                 presets.forEach { preset ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202432))) {
+                    Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(preset.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                Text(preset.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                                 IconButton(onClick = { editingPreset = preset }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Edit, contentDescription = "Редактировать", modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = {
                                     store.deletePreset(preset.id)
@@ -130,16 +135,30 @@ fun PresetManagerDialog(
                                     refreshWidget(context, kind)
                                     onChanged()
                                 }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Удалить", modifier = Modifier.size(16.dp))
                                 }
                             }
                             WidgetThemePreviewCard(preset = preset, snapshot = snapshot)
-                            Button(
-                                onClick = { pinWidget(context, store, kind, preset.id) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("Добавить этот пресет на экран", fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = { pinWidget(context, store, kind, preset.id) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("На экран", fontSize = 12.sp)
+                                }
+                                if (activeIds.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            activeIds.forEach { wid -> store.bindWidgetInstance(wid, preset.id) }
+                                            refreshWidget(context, kind)
+                                            Toast.makeText(context, "Применено ко всем на экране (${activeIds.size})", Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text("Ко всем (${activeIds.size})", fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -176,6 +195,7 @@ fun PresetEditorDialog(
     onCancel: () -> Unit
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     var name by remember { mutableStateOf(initial.name) }
     var baseTheme by remember { mutableStateOf(initial.baseTheme) }
     var bgColor by remember { mutableStateOf(initial.bgColorHex ?: "") }
@@ -220,13 +240,13 @@ fun PresetEditorDialog(
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Название пресета") }, singleLine = true)
                 OutlinedTextField(value = customText, onValueChange = { customText = it }, label = { Text("Свой текст на виджете") }, singleLine = true)
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WidgetTheme.entries.forEach { t ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(WidgetTheme.entries, key = { it.id }) { t ->
                         FilterChip(selected = baseTheme == t, onClick = { baseTheme = t }, label = { Text(t.label, fontSize = 11.sp) })
                     }
                 }
 
-                Text("Быстрый цвет фона:", fontSize = 12.sp, color = Color(0xFF9CA3AF))
+                Text("Быстрый цвет фона:", fontSize = 12.sp, color = colors.onSurfaceVariant)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(swatches) { hex ->
                         val parsed = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull() ?: Color.Gray
@@ -235,7 +255,7 @@ fun PresetEditorDialog(
                                 .size(26.dp)
                                 .clip(CircleShape)
                                 .background(parsed)
-                                .border(1.dp, Color.White, CircleShape)
+                                .border(1.dp, colors.outline, CircleShape)
                                 .clickable { bgColor = hex }
                         )
                     }

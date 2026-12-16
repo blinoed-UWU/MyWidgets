@@ -3,13 +3,11 @@ package com.mywidgets.app.widgets
 import android.app.ActivityManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.view.View
@@ -18,14 +16,11 @@ import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.presentation.MainActivity
+import java.util.Locale
 
-class DeviceStatsWidgetProvider : AppWidgetProvider() {
+class DeviceStatsWidgetProvider : BaseWidgetProvider() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -33,7 +28,7 @@ class DeviceStatsWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, DeviceStatsWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -55,17 +50,21 @@ class DeviceStatsWidgetProvider : AppWidgetProvider() {
             val freeDiskGb = stat.availableBytes / (1024.0 * 1024.0 * 1024.0)
 
             val views = RemoteViews(context.packageName, R.layout.widget_device_stats)
-            val palette = WidgetThemeHelper.applyPreset(views, preset, context)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
-            views.setTextViewText(R.id.tv_stats_battery, "Заряд: $pct%")
+            views.setTextViewText(R.id.tv_stats_battery, if (size.isTiny) "$pct%" else "Заряд: $pct%")
             views.setTextViewText(
                 R.id.tv_stats_mem,
-                String.format("ОЗУ: %.1f ГБ · Диск: %.0f ГБ", freeRamGb, freeDiskGb)
+                if (size.isCompactWidth) {
+                    String.format(Locale.US, "ОЗУ %.1fГ · %.0fГ", freeRamGb, freeDiskGb)
+                } else {
+                    String.format(Locale.US, "ОЗУ: %.1f ГБ · Диск: %.0f ГБ", freeRamGb, freeDiskGb)
+                }
             )
-            views.setViewVisibility(R.id.tv_stats_header, if (size.isCompactHeight) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_battery, 18f, 14f, size.isCompactHeight || size.isCompactWidth)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_mem, 11f, 9f, size.isCompactWidth)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            views.setViewVisibility(R.id.tv_stats_header, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.tv_stats_mem, if (size.isTiny) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_battery, 18f, 14f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_mem, 11f, 9.5f, size.isCompactWidth)
 
             views.setTextColor(R.id.tv_stats_header, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_stats_battery, palette.primaryTextColor)

@@ -4,17 +4,30 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
+import com.mywidgets.app.presentation.state.refreshAllWidgets
 import com.mywidgets.app.widgets.AsciiShapeWidgetProvider
 import com.mywidgets.app.widgets.ClockWidgetProvider
+import com.mywidgets.app.widgets.CountdownWidgetProvider
+import com.mywidgets.app.widgets.CustomScriptWidgetProvider
+import com.mywidgets.app.widgets.DailyScheduleWidgetProvider
 import com.mywidgets.app.widgets.DayProgressWidgetProvider
+import com.mywidgets.app.widgets.DeviceStatsWidgetProvider
+import com.mywidgets.app.widgets.FocusTimerWidgetProvider
+import com.mywidgets.app.widgets.MonthDotMatrixWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
+import com.mywidgets.app.widgets.WeatherWidgetProvider
+import com.mywidgets.app.widgets.WeekStripWidgetProvider
+import com.mywidgets.app.widgets.YearProgressWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,12 +44,66 @@ object AppVisibility {
 class WidgetEngineService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var receiverRegistered = false
+    @Volatile
+    private var lastBatteryRefreshAt = 0L
+
+    private val systemEventReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action ?: return
+            when (action) {
+                Intent.ACTION_CONFIGURATION_CHANGED -> {
+                    scope.launch { runCatching { refreshAllWidgets(applicationContext) } }
+                }
+                Intent.ACTION_TIME_TICK -> {
+                    scope.launch {
+                        runCatching {
+                            FocusTimerWidgetProvider.completeIfExpired(applicationContext)
+                            refreshTimeSensitiveWidgets()
+                        }
+                    }
+                }
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val now = System.currentTimeMillis()
+                    if (now - lastBatteryRefreshAt >= 15_000L) {
+                        lastBatteryRefreshAt = now
+                        scope.launch {
+                            runCatching {
+                                DayProgressWidgetProvider.updateAll(applicationContext)
+                                DeviceStatsWidgetProvider.updateAll(applicationContext)
+                                CustomScriptWidgetProvider.updateAll(applicationContext)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIFICATION_ID, createSilentNotification())
+        val startedOk = runCatching {
+            val notification = createSilentNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        }.getOrDefault(false)
+
+        if (!startedOk) {
+            stopSelf()
+            return
+        }
+
+        registerSystemEvents()
         startEngineLoop()
     }
 
@@ -48,15 +115,58 @@ class WidgetEngineService : Service() {
         return START_STICKY
     }
 
+    override fun onTimeout(startId: Int) {
+        stopSelf(startId)
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf(startId)
+    }
+
     override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(systemEventReceiver) }
+            receiverRegistered = false
+        }
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun registerSystemEvents() {
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_TICK)
+                addAction(Intent.ACTION_CONFIGURATION_CHANGED)
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(systemEventReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(systemEventReceiver, filter)
+            }
+            receiverRegistered = true
+        }
+    }
+
+    private fun refreshTimeSensitiveWidgets() {
+        NextLessonWidgetProvider.updateAll(applicationContext)
+        DailyScheduleWidgetProvider.updateAll(applicationContext)
+        DayProgressWidgetProvider.updateAll(applicationContext)
+        ClockWidgetProvider.updateAll(applicationContext)
+        CustomScriptWidgetProvider.updateAll(applicationContext)
+        WeekStripWidgetProvider.updateAll(applicationContext)
+        YearProgressWidgetProvider.updateAll(applicationContext)
+        MonthDotMatrixWidgetProvider.updateAll(applicationContext)
+        CountdownWidgetProvider.updateAll(applicationContext)
     }
 
     private fun startEngineLoop() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         scope.launch {
-            var lastLessonRefreshAt = 0L
+            var lastPeriodicRefreshAt = 0L
+            var lastWeatherRefreshAt = 0L
+
             while (isActive) {
                 if (!WidgetStore(applicationContext).isBackgroundEngineEnabled()) {
                     stopSelf()
@@ -67,22 +177,35 @@ class WidgetEngineService : Service() {
                 val screenOn = powerManager.isInteractive
                 val inApp = AppVisibility.isForeground.get()
 
-                // Pause heavy 110ms RemoteViews ticks while user is scrolling inside MainActivity
-                if (screenOn && !inApp && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
-                    AsciiShapeWidgetProvider.tickFrame(applicationContext)
+                runCatching { FocusTimerWidgetProvider.completeIfExpired(applicationContext) }
+
+                val hasAscii = runCatching { AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext) }
+                    .getOrDefault(false)
+
+                if (screenOn && !inApp && hasAscii) {
+                    runCatching { AsciiShapeWidgetProvider.tickFrame(applicationContext) }
                 }
 
-                if (now - lastLessonRefreshAt >= 30_000L) {
-                    lastLessonRefreshAt = now
-                    NextLessonWidgetProvider.updateAll(applicationContext)
-                    DayProgressWidgetProvider.updateAll(applicationContext)
-                    ClockWidgetProvider.updateAll(applicationContext)
+                if (screenOn && now - lastPeriodicRefreshAt >= 60_000L) {
+                    lastPeriodicRefreshAt = now
+                    runCatching { refreshTimeSensitiveWidgets() }
                 }
 
-                val frameDelay = if (screenOn && !inApp && AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext)) {
-                    if (AsciiShapeWidgetProvider.isDiceRolling(applicationContext)) 80L else 110L
-                } else {
-                    1500L
+                if (screenOn && now - lastWeatherRefreshAt >= 30 * 60_000L) {
+                    if (runCatching { WeatherWidgetProvider.hasActiveWidgets(applicationContext) }.getOrDefault(false)) {
+                        lastWeatherRefreshAt = now
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { WeatherWidgetProvider.fetchAndRefresh(applicationContext) }
+                        }
+                    }
+                }
+
+                val frameDelay = when {
+                    screenOn && !inApp && hasAscii -> {
+                        if (AsciiShapeWidgetProvider.isDiceRolling(applicationContext)) 80L else 115L
+                    }
+                    screenOn -> 15_000L
+                    else -> 60_000L
                 }
                 delay(frameDelay)
             }
@@ -105,7 +228,7 @@ class WidgetEngineService : Service() {
         }
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("MyWidgets")
-            .setContentText("Живое обновление виджетов и уроков")
+            .setContentText("Живое обновление виджетов, уроков и 3D-фигур")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .build()
@@ -116,17 +239,22 @@ class WidgetEngineService : Service() {
         private const val NOTIFICATION_ID = 77
 
         fun start(context: Context) {
-            if (!WidgetStore(context).isBackgroundEngineEnabled()) return
-            val intent = Intent(context, WidgetEngineService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            runCatching {
+                val appCtx = context.applicationContext
+                if (!WidgetStore(appCtx).isBackgroundEngineEnabled()) return
+                val intent = Intent(appCtx, WidgetEngineService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    appCtx.startForegroundService(intent)
+                } else {
+                    appCtx.startService(intent)
+                }
             }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, WidgetEngineService::class.java))
+            runCatching {
+                context.applicationContext.stopService(Intent(context.applicationContext, WidgetEngineService::class.java))
+            }
         }
     }
 }

@@ -2,11 +2,9 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
@@ -17,23 +15,20 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class WeekStripWidgetProvider : AppWidgetProvider() {
+class WeekStripWidgetProvider : BaseWidgetProvider() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
     companion object {
-        private val dayLabels = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+        private val dayLabelsFull = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+        private val dayLabelsCompact = listOf("П", "В", "С", "Ч", "П", "С", "В")
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeekStripWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -41,21 +36,27 @@ class WeekStripWidgetProvider : AppWidgetProvider() {
             val preset = store.getPresetForInstance(id, WidgetKind.WEEK_STRIP)
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
             val today = LocalDate.now()
-            val dow = today.dayOfWeek.value // 1..7
-            val strip = dayLabels.mapIndexed { idx, label ->
-                if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
-            }.joinToString(" ")
+            val dow = today.dayOfWeek.value
+
+            val strip = when {
+                size.isTiny -> "${dayLabelsFull[dow - 1]} ${today.dayOfMonth}"
+                size.isCompactWidth -> dayLabelsCompact.mapIndexed { idx, label ->
+                    if (idx + 1 == dow) "[$label·${today.dayOfMonth}]" else label
+                }.joinToString(" ")
+                else -> dayLabelsFull.mapIndexed { idx, label ->
+                    if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
+                }.joinToString(" ")
+            }
             val title = today.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru")))
                 .replaceFirstChar { it.uppercase() }
 
             val views = RemoteViews(context.packageName, R.layout.widget_week_strip)
-            val palette = WidgetThemeHelper.applyPreset(views, preset, context)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             views.setTextViewText(R.id.tv_week_title, title)
             views.setTextViewText(R.id.tv_week_strip, strip)
-            views.setViewVisibility(R.id.tv_week_title, if (size.isCompactHeight) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_week_strip, 13f, 10f, size.isCompactHeight || size.isCompactWidth)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            views.setViewVisibility(R.id.tv_week_title, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_week_strip, 13f, 10.5f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
 
             views.setTextColor(R.id.tv_week_title, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_week_strip, palette.primaryTextColor)

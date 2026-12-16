@@ -1,12 +1,16 @@
 package com.mywidgets.app.presentation
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Display
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,24 +20,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,19 +97,24 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
             val store = remember { WidgetStore(context) }
             var appThemeMode by remember { mutableStateOf(store.getAppThemeMode()) }
+            var globalReloadTick by remember { mutableIntStateOf(0) }
 
             MyWidgetsTheme(mode = appThemeMode) {
                 MyWidgetsApp(
                     selectedTab = openTabState,
                     onTabSelected = { openTabState = it },
                     appThemeMode = appThemeMode,
-                    onCycleAppTheme = {
-                        val all = AppThemeMode.entries
-                        val next = all[(all.indexOf(appThemeMode) + 1) % all.size]
+                    globalReloadTick = globalReloadTick,
+                    onSetAppTheme = { next ->
                         store.setAppThemeMode(next)
                         appThemeMode = next
                         refreshAllWidgets(context)
                         Toast.makeText(context, "Тема: ${next.label}", Toast.LENGTH_SHORT).show()
+                    },
+                    onBackupImported = {
+                        appThemeMode = store.getAppThemeMode()
+                        refreshAllWidgets(context)
+                        globalReloadTick++
                     }
                 )
             }
@@ -149,7 +166,9 @@ fun MyWidgetsApp(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     appThemeMode: AppThemeMode,
-    onCycleAppTheme: () -> Unit
+    globalReloadTick: Int,
+    onSetAppTheme: (AppThemeMode) -> Unit,
+    onBackupImported: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -160,10 +179,16 @@ fun MyWidgetsApp(
     var pendingRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var isUpdating by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
+    // Throttle automatic startup update checks to once per 30 min to avoid GitHub API 403 rate limits
     LaunchedEffect(Unit) {
-        updater.checkForUpdate().onSuccess { info ->
-            if (info.isNewer) pendingRelease = info
+        val now = System.currentTimeMillis()
+        if (now - store.getLastAutoUpdateCheckMs() > 30 * 60_000L) {
+            store.setLastAutoUpdateCheckMs(now)
+            updater.checkForUpdate().onSuccess { info ->
+                if (info.isNewer) pendingRelease = info
+            }
         }
     }
 
@@ -190,7 +215,11 @@ fun MyWidgetsApp(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onCycleAppTheme) {
+                    IconButton(onClick = {
+                        val all = AppThemeMode.entries
+                        val next = all[(all.indexOf(appThemeMode) + 1) % all.size]
+                        onSetAppTheme(next)
+                    }) {
                         Icon(
                             imageVector = when (appThemeMode) {
                                 AppThemeMode.AUTO -> Icons.Rounded.BrightnessAuto
@@ -215,6 +244,9 @@ fun MyWidgetsApp(
                         }
                     }) {
                         Icon(Icons.Rounded.SystemUpdate, contentDescription = "Обновления")
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Настройки и резервная копия")
                     }
                 }
             )
@@ -244,11 +276,28 @@ fun MyWidgetsApp(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
             when (selectedTab) {
-                0 -> WidgetsHomeScreen(store = store, onNavigateTab = onTabSelected)
-                1 -> ScheduleScreen(store = store)
-                else -> PythonStudioScreen(store = store)
+                0 -> WidgetsHomeScreen(
+                    store = store,
+                    externalReloadTick = globalReloadTick,
+                    onNavigateTab = onTabSelected
+                )
+                1 -> ScheduleScreen(store = store, externalReloadTick = globalReloadTick)
+                else -> PythonStudioScreen(store = store, externalReloadTick = globalReloadTick)
             }
         }
+    }
+
+    if (showSettingsDialog) {
+        SettingsAndBackupDialog(
+            store = store,
+            appThemeMode = appThemeMode,
+            onSetAppTheme = onSetAppTheme,
+            onBackupImported = {
+                onBackupImported()
+                showSettingsDialog = false
+            },
+            onDismiss = { showSettingsDialog = false }
+        )
     }
 
     pendingRelease?.let { release ->
@@ -276,6 +325,7 @@ fun MyWidgetsApp(
                     enabled = !isUpdating,
                     onClick = {
                         isUpdating = true
+                        downloadProgress = 0f
                         scope.launch {
                             updater.downloadAndInstall(context, release.downloadUrl) { p ->
                                 downloadProgress = p
@@ -295,4 +345,153 @@ fun MyWidgetsApp(
             }
         )
     }
+}
+
+@Composable
+private fun SettingsAndBackupDialog(
+    store: WidgetStore,
+    appThemeMode: AppThemeMode,
+    onSetAppTheme: (AppThemeMode) -> Unit,
+    onBackupImported: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    var bgEnabled by remember { mutableStateOf(store.isBackgroundEngineEnabled()) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(store.exportAllToJson().toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrDefault(false)
+            Toast.makeText(
+                context,
+                if (ok) "Резервная копия сохранена" else "Не удалось сохранить файл",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val ok = runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: return@runCatching false
+                store.importAllFromJson(text)
+            }.getOrDefault(false)
+            if (ok) {
+                Toast.makeText(context, "Настройки и виджеты восстановлены", Toast.LENGTH_SHORT).show()
+                onBackupImported()
+            } else {
+                Toast.makeText(context, "Неверный формат файла резервной копии", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Настройки и совместимость") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Тема приложения", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = appThemeMode == mode,
+                            onClick = { onSetAppTheme(mode) },
+                            label = { Text(mode.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Фоновый движок", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Обновление уроков, таймера и 3D-фигур", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = bgEnabled,
+                        onCheckedChange = { enabled ->
+                            bgEnabled = enabled
+                            store.setBackgroundEngineEnabled(enabled)
+                            if (enabled) WidgetEngineService.start(context) else WidgetEngineService.stop(context)
+                        }
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val opened = runCatching {
+                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            true
+                        }.getOrDefault(false)
+                        if (!opened) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}")
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Оптимизация батареи (Xiaomi / Samsung)", fontSize = 12.sp)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Ограниченные настройки (Android 13+)", fontSize = 12.sp)
+                }
+
+                HorizontalDivider()
+                Text("Резервная копия", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("MyWidgets-backup.json") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Экспорт JSON", fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Импорт JSON", fontSize = 12.sp) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Готово") }
+        }
+    )
 }

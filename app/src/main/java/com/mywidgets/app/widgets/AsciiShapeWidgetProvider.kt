@@ -2,11 +2,10 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
@@ -19,38 +18,31 @@ import com.mywidgets.app.presentation.MainActivity
 import kotlin.math.pow
 import kotlin.random.Random
 
-class AsciiShapeWidgetProvider : AppWidgetProvider() {
+class AsciiShapeWidgetProvider : BaseWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+    override fun onCustomAction(context: Context, intent: Intent) {
         val store = WidgetStore(context)
-        when (intent.action) {
-            ACTION_ROLL_OR_CYCLE -> {
-                val shape = store.getAsciiShape()
-                if (shape == AsciiShape.DICE) {
-                    val rolled = Random.nextInt(1, 7)
-                    store.saveDiceRollState(
-                        DiceRollState(
-                            phase = DicePhase.ROLLING,
-                            targetValue = rolled,
-                            phaseStartedAtMs = System.currentTimeMillis()
-                        )
+        if (intent.action == ACTION_ROLL_OR_CYCLE) {
+            val shape = store.getAsciiShape()
+            if (shape == AsciiShape.DICE) {
+                val rolled = Random.nextInt(1, 7)
+                store.saveDiceRollState(
+                    DiceRollState(
+                        phase = DicePhase.ROLLING,
+                        targetValue = rolled,
+                        phaseStartedAtMs = System.currentTimeMillis()
                     )
-                } else {
-                    val all = AsciiShape.entries
-                    val next = all[(all.indexOf(shape) + 1) % all.size]
-                    store.setAsciiShape(next)
-                }
-                updateAll(context)
+                )
+            } else {
+                val all = AsciiShape.entries
+                val next = all[(all.indexOf(shape) + 1) % all.size]
+                store.setAsciiShape(next)
             }
+            updateAll(context)
         }
     }
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -79,16 +71,13 @@ class AsciiShapeWidgetProvider : AppWidgetProvider() {
             if (shape == AsciiShape.DICE) {
                 val dice = store.getDiceRollState()
                 when (dice.phase) {
-                    DicePhase.IDLE -> {
-                        currentAngle += 0.13f
-                    }
+                    DicePhase.IDLE -> currentAngle += 0.13f
                     DicePhase.ROLLING -> {
                         val elapsed = (now - dice.phaseStartedAtMs).coerceAtLeast(0L)
                         val duration = 1250f
                         if (elapsed >= duration) {
                             store.saveDiceRollState(dice.copy(phase = DicePhase.RESULT_HOLD, phaseStartedAtMs = now))
                         } else {
-                            // Fast spin that smoothly eases out
                             val progress = (elapsed / duration).coerceIn(0f, 1f)
                             val speed = 0.65f * (1f - progress).pow(1.6f) + 0.05f
                             currentAngle += speed
@@ -111,7 +100,7 @@ class AsciiShapeWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, AsciiShapeWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -122,9 +111,20 @@ class AsciiShapeWidgetProvider : AppWidgetProvider() {
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_ascii_shape)
-            val palette = WidgetThemeHelper.applyPreset(views, preset)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_ascii_canvas, 10f, 8f, size.isCompactHeight || size.isCompactWidth)
-            views.setViewVisibility(R.id.tv_ascii_title, if (size.isCompactWidth) android.view.View.GONE else android.view.View.VISIBLE)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
+            if (size.isCompactHeight || size.isTiny) {
+                WidgetThemeHelper.applyResponsivePadding(context, views, size, tinyDp = 4, compactDp = 5, normalDp = 10)
+            }
+
+            WidgetThemeHelper.applyAdaptiveTextSize(
+                views,
+                R.id.tv_ascii_canvas,
+                if (size.isExpandedHeight) 11.5f else 9.5f,
+                if (size.isTiny) 6.0f else 7.2f,
+                size.isTiny || size.isCompactHeight || size.isCompactWidth
+            )
+            views.setViewVisibility(R.id.tv_ascii_title, if (size.isTiny || size.isCompactWidth || size.isCompactHeight) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.tv_ascii_result, if (size.isTiny) View.GONE else View.VISIBLE)
 
             val asciiText: String
             val badgeText: String

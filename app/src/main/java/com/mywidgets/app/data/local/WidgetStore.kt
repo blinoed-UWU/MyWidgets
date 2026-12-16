@@ -1,6 +1,7 @@
 package com.mywidgets.app.data.local
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.domain.model.AsciiShape
@@ -12,21 +13,25 @@ import com.mywidgets.app.domain.model.FocusTask
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.HabitItem
 import com.mywidgets.app.domain.model.Lesson
+import com.mywidgets.app.domain.model.QuickLaunchShortcut
 import com.mywidgets.app.domain.model.QuickNote
 import com.mywidgets.app.domain.model.TodoItem
+import com.mywidgets.app.domain.model.WeatherSnapshot
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.domain.usecase.DateParser
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 
 class WidgetStore(context: Context) {
 
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("my_widgets_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("my_widgets_prefs", Context.MODE_PRIVATE)
 
     companion object {
         private const val KEY_LESSONS = "lessons_json"
@@ -37,7 +42,9 @@ class WidgetStore(context: Context) {
         private const val KEY_QUICK_NOTES = "quick_notes_json"
         private const val KEY_ACTIVE_NOTE_INDEX = "active_note_index"
         private const val KEY_TIMER_RUNNING = "timer_running"
+        private const val KEY_TIMER_DURATION = "timer_duration"
         private const val KEY_TIMER_REMAINING = "timer_remaining"
+        private const val KEY_TIMER_END_EPOCH = "timer_end_epoch"
         private const val KEY_TIMER_COMPLETED = "timer_completed"
         private const val KEY_HABITS = "habits_json"
         private const val KEY_ACTIVE_HABIT_INDEX = "active_habit_index"
@@ -55,6 +62,16 @@ class WidgetStore(context: Context) {
         private const val KEY_APP_THEME_MODE = "app_theme_mode"
         private const val KEY_FOCUS_TASK_TITLE = "focus_task_title"
         private const val KEY_FOCUS_TASK_DONE = "focus_task_done"
+        private const val KEY_WEATHER_JSON = "weather_snapshot_json"
+        private const val KEY_QUICK_LAUNCH_JSON = "quick_launch_json"
+        private const val KEY_LAST_UPDATE_CHECK_MS = "last_auto_update_check_ms"
+    }
+
+    // --- Auto Update Throttle ---
+    fun getLastAutoUpdateCheckMs(): Long = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+
+    fun setLastAutoUpdateCheckMs(ts: Long) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_MS, ts).apply()
     }
 
     // --- App Theme ---
@@ -63,6 +80,100 @@ class WidgetStore(context: Context) {
 
     fun setAppThemeMode(mode: AppThemeMode) {
         prefs.edit().putString(KEY_APP_THEME_MODE, mode.id).apply()
+    }
+
+    // --- Weather ---
+    fun getWeather(): WeatherSnapshot {
+        val raw = prefs.getString(KEY_WEATHER_JSON, null) ?: return WeatherSnapshot()
+        return runCatching {
+            val obj = JSONObject(raw)
+            WeatherSnapshot(
+                city = obj.optString("city", "Москва").ifBlank { "Москва" },
+                latitude = obj.optDouble("latitude", 55.7558),
+                longitude = obj.optDouble("longitude", 37.6173),
+                temperatureC = obj.optDouble("temperatureC", 0.0),
+                feelsLikeC = obj.optDouble("feelsLikeC", 0.0),
+                windSpeedMs = obj.optDouble("windSpeedMs", 0.0),
+                weatherCode = obj.optInt("weatherCode", 0),
+                updatedAtEpochMs = obj.optLong("updatedAtEpochMs", 0L)
+            )
+        }.getOrElse { WeatherSnapshot() }
+    }
+
+    fun saveWeather(snapshot: WeatherSnapshot) {
+        val obj = JSONObject().apply {
+            put("city", snapshot.city)
+            put("latitude", snapshot.latitude)
+            put("longitude", snapshot.longitude)
+            put("temperatureC", snapshot.temperatureC)
+            put("feelsLikeC", snapshot.feelsLikeC)
+            put("windSpeedMs", snapshot.windSpeedMs)
+            put("weatherCode", snapshot.weatherCode)
+            put("updatedAtEpochMs", snapshot.updatedAtEpochMs)
+        }
+        prefs.edit().putString(KEY_WEATHER_JSON, obj.toString()).apply()
+    }
+
+    // --- Quick Launch Dock ---
+    fun getQuickLaunchShortcuts(): List<QuickLaunchShortcut> {
+        val raw = prefs.getString(KEY_QUICK_LAUNCH_JSON, null)
+        if (raw.isNullOrBlank()) {
+            return defaultQuickLaunchShortcuts()
+        }
+        return runCatching {
+            val arr = JSONArray(raw)
+            val parsed = (0 until arr.length()).mapNotNull { i ->
+                val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+                val label = obj.optString("label").ifBlank { return@mapNotNull null }
+                val pkg = obj.optString("packageName").ifBlank { return@mapNotNull null }
+                QuickLaunchShortcut(label, pkg)
+            }
+            if (parsed.isEmpty()) defaultQuickLaunchShortcuts() else parsed.take(4)
+        }.getOrElse { defaultQuickLaunchShortcuts() }
+    }
+
+    fun saveQuickLaunchShortcuts(items: List<QuickLaunchShortcut>) {
+        val arr = JSONArray()
+        items.take(4).forEach { s ->
+            arr.put(
+                JSONObject().apply {
+                    put("label", s.label)
+                    put("packageName", s.packageName)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_QUICK_LAUNCH_JSON, arr.toString()).apply()
+    }
+
+    private fun defaultQuickLaunchShortcuts(): List<QuickLaunchShortcut> {
+        val pm = appContext.packageManager
+        val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+        val installed = runCatching { pm.queryIntentActivities(intent, 0) }.getOrElse { emptyList() }
+        val preferred = listOf(
+            "org.telegram.messenger" to "Telegram",
+            "com.android.chrome" to "Браузер",
+            "com.google.android.deskclock" to "Часы",
+            "com.android.settings" to "Настройки"
+        )
+        val matched = mutableListOf<QuickLaunchShortcut>()
+        for ((pkg, title) in preferred) {
+            if (installed.any { it.activityInfo?.packageName == pkg }) {
+                matched.add(QuickLaunchShortcut(title, pkg))
+            }
+        }
+        if (matched.size < 4) {
+            for (ri in installed) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == appContext.packageName || matched.any { it.packageName == pkg }) continue
+                val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(pkg).take(12)
+                matched.add(QuickLaunchShortcut(label, pkg))
+                if (matched.size >= 4) break
+            }
+        }
+        if (matched.isEmpty()) {
+            matched.add(QuickLaunchShortcut("MyWidgets", appContext.packageName))
+        }
+        return matched.take(4)
     }
 
     // --- Focus Task (MIT) ---
@@ -193,10 +304,26 @@ class WidgetStore(context: Context) {
         val idx = list.indexOfFirst { it.id == preset.id }
         if (idx >= 0) list[idx] = preset else list.add(preset)
         saveAllPresets(list)
+        cleanupOrphanedPresetImages(list)
     }
 
     fun deletePreset(id: String) {
-        saveAllPresets(getAllPresets().filterNot { it.id == id })
+        val remaining = getAllPresets().filterNot { it.id == id }
+        saveAllPresets(remaining)
+        cleanupOrphanedPresetImages(remaining)
+    }
+
+    private fun cleanupOrphanedPresetImages(activePresets: List<WidgetPreset>) {
+        runCatching {
+            val dir = File(appContext.filesDir, "preset_images")
+            if (!dir.exists() || !dir.isDirectory) return
+            val activePaths = activePresets.mapNotNull { it.imagePath }.toSet()
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.absolutePath !in activePaths) {
+                    file.delete()
+                }
+            }
+        }
     }
 
     private fun saveAllPresets(list: List<WidgetPreset>) {
@@ -224,6 +351,11 @@ class WidgetStore(context: Context) {
         prefs.edit().putString("pending_pin_${kind.id}", presetId ?: "").apply()
     }
 
+    fun peekPendingPresetForPin(kind: WidgetKind): String? {
+        val valStr = prefs.getString("pending_pin_${kind.id}", null)
+        return valStr?.takeIf { it.isNotBlank() }
+    }
+
     fun consumePendingPresetForPin(kind: WidgetKind): String? {
         val key = "pending_pin_${kind.id}"
         val valStr = prefs.getString(key, null)
@@ -234,9 +366,23 @@ class WidgetStore(context: Context) {
         return null
     }
 
-    fun bindWidgetInstance(appWidgetId: Int, presetId: String) {
-        prefs.edit().putString("widget_bind_$appWidgetId", presetId).apply()
+    fun bindWidgetInstance(appWidgetId: Int, presetId: String?) {
+        if (presetId.isNullOrBlank()) {
+            prefs.edit().remove("widget_bind_$appWidgetId").apply()
+        } else {
+            prefs.edit().putString("widget_bind_$appWidgetId", presetId).apply()
+        }
     }
+
+    fun unbindWidgetInstances(appWidgetIds: IntArray) {
+        if (appWidgetIds.isEmpty()) return
+        val editor = prefs.edit()
+        appWidgetIds.forEach { id -> editor.remove("widget_bind_$id") }
+        editor.apply()
+    }
+
+    fun getBoundPresetId(appWidgetId: Int): String? =
+        prefs.getString("widget_bind_$appWidgetId", null)?.takeIf { it.isNotBlank() }
 
     fun getPresetForInstance(appWidgetId: Int, kind: WidgetKind): WidgetPreset {
         var boundId = prefs.getString("widget_bind_$appWidgetId", null)
@@ -246,6 +392,15 @@ class WidgetStore(context: Context) {
                 bindWidgetInstance(appWidgetId, pending)
                 boundId = pending
             }
+        }
+        if (boundId != null && boundId.startsWith("theme:")) {
+            val overrideTheme = WidgetTheme.fromId(boundId.removePrefix("theme:"))
+            return WidgetPreset(
+                id = boundId,
+                kind = kind,
+                name = overrideTheme.label,
+                baseTheme = overrideTheme
+            )
         }
         val found = boundId?.let { id -> getAllPresets().find { it.id == id && it.kind == kind } }
         return found ?: WidgetPreset(
@@ -284,10 +439,10 @@ class WidgetStore(context: Context) {
                 val obj = arr.getJSONObject(idx)
                 Lesson(
                     id = obj.optString("id", UUID.randomUUID().toString()),
-                    dayOfWeek = obj.optInt("dayOfWeek", 1),
+                    dayOfWeek = obj.optInt("dayOfWeek", 1).coerceIn(1, 7),
                     subject = obj.optString("subject", "Урок"),
-                    startTime = obj.optString("startTime", "08:30"),
-                    endTime = obj.optString("endTime", "09:15"),
+                    startTime = DateParser.normalizeTimeOrNull(obj.optString("startTime", "08:30")) ?: "08:30",
+                    endTime = DateParser.normalizeTimeOrNull(obj.optString("endTime", "09:15")) ?: "09:15",
                     room = obj.optString("room", "")
                 )
             }
@@ -300,7 +455,7 @@ class WidgetStore(context: Context) {
             arr.put(
                 JSONObject().apply {
                     put("id", lesson.id)
-                    put("dayOfWeek", lesson.dayOfWeek)
+                    put("dayOfWeek", lesson.dayOfWeek.coerceIn(1, 7))
                     put("subject", lesson.subject)
                     put("startTime", lesson.startTime)
                     put("endTime", lesson.endTime)
@@ -309,6 +464,12 @@ class WidgetStore(context: Context) {
             )
         }
         prefs.edit().putString(KEY_LESSONS, arr.toString()).apply()
+    }
+
+    fun resetLessonsToDefault(): List<Lesson> {
+        val defs = defaultLessons()
+        saveLessons(defs)
+        return defs
     }
 
     private fun defaultLessons(): List<Lesson> {
@@ -412,7 +573,7 @@ class WidgetStore(context: Context) {
                 HabitItem(
                     id = obj.optString("id", UUID.randomUUID().toString()),
                     name = obj.optString("name", "Привычка"),
-                    streak = obj.optInt("streak", 0),
+                    streak = obj.optInt("streak", 0).coerceAtLeast(0),
                     lastCompletedDate = obj.optString("lastCompletedDate", "")
                 )
             }
@@ -426,12 +587,18 @@ class WidgetStore(context: Context) {
                 JSONObject().apply {
                     put("id", h.id)
                     put("name", h.name)
-                    put("streak", h.streak)
+                    put("streak", h.streak.coerceAtLeast(0))
                     put("lastCompletedDate", h.lastCompletedDate)
                 }
             )
         }
         prefs.edit().putString(KEY_HABITS, arr.toString()).apply()
+    }
+
+    fun setActiveHabitIndex(index: Int) {
+        val list = getHabits()
+        if (list.isEmpty()) return
+        prefs.edit().putInt(KEY_ACTIVE_HABIT_INDEX, index.coerceIn(0, list.lastIndex)).apply()
     }
 
     fun getCurrentHabit(): HabitItem {
@@ -448,15 +615,24 @@ class WidgetStore(context: Context) {
         prefs.edit().putInt(KEY_ACTIVE_HABIT_INDEX, next).apply()
     }
 
-    fun incrementCurrentHabit() {
+    fun isHabitDoneToday(habit: HabitItem, today: LocalDate = LocalDate.now()): Boolean =
+        habit.lastCompletedDate == today.toString()
+
+    /**
+     * Prevents accidental multi-tap streak inflation on the same day:
+     * first tap marks today done (+1), second tap today toggles today off (-1).
+     */
+    fun toggleOrIncrementCurrentHabit(today: LocalDate = LocalDate.now()) {
         val list = getHabits().toMutableList()
         if (list.isEmpty()) return
         val idx = prefs.getInt(KEY_ACTIVE_HABIT_INDEX, 0).coerceIn(0, list.lastIndex)
         val cur = list[idx]
-        list[idx] = cur.copy(
-            streak = cur.streak + 1,
-            lastCompletedDate = LocalDate.now().toString()
-        )
+        val todayStr = today.toString()
+        list[idx] = if (cur.lastCompletedDate == todayStr) {
+            cur.copy(streak = (cur.streak - 1).coerceAtLeast(0), lastCompletedDate = "")
+        } else {
+            cur.copy(streak = cur.streak + 1, lastCompletedDate = todayStr)
+        }
         saveHabits(list)
     }
 
@@ -491,40 +667,59 @@ class WidgetStore(context: Context) {
     }
 
     // --- Custom Python Scripts ---
+    fun defaultScripts(): List<CustomWidgetScript> = listOf(
+        CustomWidgetScript(
+            id = "default_py",
+            name = "Смарт-статус",
+            code = """
+                # Виджет на Python для MyWidgets v2.0
+                # Переменные: time, date, hour, minute, weekday, battery,
+                #             next_lesson, lessons_left, day_progress,
+                #             temp, weather, city
+                if hour < 12:
+                    title = "Доброе утро"
+                elif hour < 18:
+                    title = f"Урок: {next_lesson}"
+                else:
+                    title = f"Вечер · {city}"
+                body = f"День {day_progress}% · {temp} · Заряд {battery}%"
+                badge = f"{lessons_left} ур."
+                footer = f"{weekday}, {time}"
+            """.trimIndent(),
+            lastTitle = "Смарт-статус",
+            lastBody = "День, погода и заряд батареи",
+            lastBadge = "PY",
+            lastFooter = "MyWidgets"
+        ),
+        CustomWidgetScript(
+            id = "weather_study_py",
+            name = "Погода и учёба",
+            code = """
+                title = f"{city}: {temp}"
+                body = f"{weather} · След: {next_lesson}"
+                badge = f"{battery}%"
+                footer = f"Осталось уроков: {lessons_left}"
+            """.trimIndent(),
+            lastTitle = "Погода и учёба",
+            lastBody = "Живой статус погоды и урока",
+            lastBadge = "100%",
+            lastFooter = "MyWidgets"
+        )
+    )
+
     fun getCustomScripts(): List<CustomWidgetScript> {
         val raw = prefs.getString(KEY_CUSTOM_SCRIPTS, null)
         if (raw.isNullOrBlank()) {
-            val defaults = listOf(
-                CustomWidgetScript(
-                    id = "default_py",
-                    name = "Смарт-статус",
-                    code = """
-                        # Виджет на Python для MyWidgets
-                        # Доступно: time, date, hour, minute, weekday, battery,
-                        #           next_lesson, lessons_left, day_progress
-                        if hour < 12:
-                            title = "Доброе утро"
-                        else:
-                            title = f"Урок: {next_lesson}"
-                        body = f"День {day_progress}% · Заряд {battery}%"
-                        badge = f"{lessons_left} ур."
-                        footer = f"{weekday}, {time}"
-                    """.trimIndent(),
-                    lastTitle = "Смарт-статус",
-                    lastBody = "День и заряд батареи",
-                    lastBadge = "PY",
-                    lastFooter = "MyWidgets"
-                )
-            )
+            val defaults = defaultScripts()
             saveCustomScripts(defaults)
             return defaults
         }
-        return runCatching {
+        val parsed = runCatching {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { idx ->
                 val obj = arr.getJSONObject(idx)
                 CustomWidgetScript(
-                    id = obj.optString("id", "default_py"),
+                    id = obj.optString("id", UUID.randomUUID().toString()),
                     name = obj.optString("name", "Скрипт"),
                     code = obj.optString("code", ""),
                     lastTitle = obj.optString("lastTitle", "Python-виджет"),
@@ -534,11 +729,18 @@ class WidgetStore(context: Context) {
                 )
             }
         }.getOrElse { emptyList() }
+        if (parsed.isEmpty()) {
+            val defaults = defaultScripts()
+            saveCustomScripts(defaults)
+            return defaults
+        }
+        return parsed
     }
 
     fun saveCustomScripts(scripts: List<CustomWidgetScript>) {
+        val toSave = scripts.ifEmpty { defaultScripts() }
         val arr = JSONArray()
-        scripts.forEach { script ->
+        toSave.forEach { script ->
             arr.put(
                 JSONObject().apply {
                     put("id", script.id)
@@ -552,6 +754,10 @@ class WidgetStore(context: Context) {
             )
         }
         prefs.edit().putString(KEY_CUSTOM_SCRIPTS, arr.toString()).apply()
+    }
+
+    fun setActiveScriptId(id: String) {
+        prefs.edit().putString(KEY_ACTIVE_SCRIPT_ID, id).apply()
     }
 
     fun getActiveScript(): CustomWidgetScript {
@@ -598,6 +804,12 @@ class WidgetStore(context: Context) {
         prefs.edit().putString(KEY_QUICK_NOTES, arr.toString()).apply()
     }
 
+    fun setActiveQuickNoteIndex(index: Int) {
+        val notes = getQuickNotes()
+        if (notes.isEmpty()) return
+        prefs.edit().putInt(KEY_ACTIVE_NOTE_INDEX, index.coerceIn(0, notes.lastIndex)).apply()
+    }
+
     fun getCurrentQuickNote(): QuickNote {
         val notes = getQuickNotes()
         if (notes.isEmpty()) return QuickNote("empty", "Быстрая заметка", "Добавьте заметку в приложении")
@@ -616,16 +828,140 @@ class WidgetStore(context: Context) {
     fun getFocusTimerState(): FocusTimerState {
         return FocusTimerState(
             isRunning = prefs.getBoolean(KEY_TIMER_RUNNING, false),
-            remainingSeconds = prefs.getInt(KEY_TIMER_REMAINING, 25 * 60),
-            completedSessions = prefs.getInt(KEY_TIMER_COMPLETED, 0)
+            durationSeconds = prefs.getInt(KEY_TIMER_DURATION, 25 * 60).coerceAtLeast(60),
+            remainingSeconds = prefs.getInt(KEY_TIMER_REMAINING, 25 * 60).coerceAtLeast(0),
+            endEpochMs = prefs.getLong(KEY_TIMER_END_EPOCH, 0L),
+            completedSessions = prefs.getInt(KEY_TIMER_COMPLETED, 0).coerceAtLeast(0)
         )
     }
 
     fun saveFocusTimerState(state: FocusTimerState) {
         prefs.edit()
             .putBoolean(KEY_TIMER_RUNNING, state.isRunning)
-            .putInt(KEY_TIMER_REMAINING, state.remainingSeconds)
-            .putInt(KEY_TIMER_COMPLETED, state.completedSessions)
+            .putInt(KEY_TIMER_DURATION, state.durationSeconds.coerceAtLeast(60))
+            .putInt(KEY_TIMER_REMAINING, state.remainingSeconds.coerceAtLeast(0))
+            .putLong(KEY_TIMER_END_EPOCH, state.endEpochMs)
+            .putInt(KEY_TIMER_COMPLETED, state.completedSessions.coerceAtLeast(0))
             .apply()
     }
+
+    // --- Full JSON Backup & Restore ---
+    fun exportAllToJson(): String {
+        val root = JSONObject()
+        root.put("formatVersion", 2)
+        root.put("appThemeMode", getAppThemeMode().id)
+        root.put("bgEngineEnabled", isBackgroundEngineEnabled())
+        root.put("asciiShape", getAsciiShape().id)
+        root.put("scheduleSyncUrl", getScheduleSyncUrl())
+        root.put("focusTaskTitle", getFocusTask().title)
+        root.put("focusTaskDone", getFocusTask().done)
+        root.put("counterLabel", getQuickCounterLabel())
+        root.put("counterValue", getQuickCounterValue())
+
+        val themesObj = JSONObject()
+        WidgetKind.entries.forEach { k -> themesObj.put(k.id, getWidgetTheme(k).id) }
+        root.put("widgetThemes", themesObj)
+
+        val portablePresets = JSONArray()
+        getAllPresets().forEach { p ->
+            portablePresets.put(
+                JSONObject().apply {
+                    put("id", p.id)
+                    put("kind", p.kind.id)
+                    put("name", p.name)
+                    put("baseTheme", p.baseTheme.id)
+                    put("bgColorHex", p.bgColorHex ?: "")
+                    put("primaryTextColorHex", p.primaryTextColorHex ?: "")
+                    put("secondaryTextColorHex", p.secondaryTextColorHex ?: "")
+                    put("accentColorHex", p.accentColorHex ?: "")
+                    put("customText", p.customText)
+                }
+            )
+        }
+        root.put("presets", portablePresets)
+        root.put("lessons", JSONArray(prefs.getString(KEY_LESSONS, "[]") ?: "[]"))
+        root.put("todos", JSONArray(prefs.getString(KEY_TODOS, "[]") ?: "[]"))
+        root.put("habits", JSONArray(prefs.getString(KEY_HABITS, "[]") ?: "[]"))
+        root.put("notes", JSONArray(prefs.getString(KEY_QUICK_NOTES, "[]") ?: "[]"))
+        root.put("scripts", JSONArray(prefs.getString(KEY_CUSTOM_SCRIPTS, "[]") ?: "[]"))
+        root.put("countdown", JSONObject(prefs.getString(KEY_COUNTDOWN, "{}") ?: "{}"))
+        val w = getWeather()
+        root.put(
+            "weather",
+            JSONObject().apply {
+                put("city", w.city)
+                put("latitude", w.latitude)
+                put("longitude", w.longitude)
+            }
+        )
+        return root.toString(2)
+    }
+
+    fun importAllFromJson(rawJson: String): Boolean = runCatching {
+        val root = JSONObject(rawJson)
+        if (!root.has("formatVersion")) return false
+
+        setAppThemeMode(AppThemeMode.fromId(root.optString("appThemeMode")))
+        setBackgroundEngineEnabled(root.optBoolean("bgEngineEnabled", true))
+        setAsciiShape(AsciiShape.fromId(root.optString("asciiShape")))
+        setScheduleSyncUrl(root.optString("scheduleSyncUrl", ""))
+        saveFocusTask(
+            FocusTask(
+                title = root.optString("focusTaskTitle", "Сделать главное дело дня"),
+                done = root.optBoolean("focusTaskDone", false)
+            )
+        )
+        setQuickCounterLabel(root.optString("counterLabel", "Стаканы воды"))
+        prefs.edit().putInt(KEY_QUICK_COUNTER_VAL, root.optInt("counterValue", 0).coerceAtLeast(0)).apply()
+
+        root.optJSONObject("widgetThemes")?.let { themesObj ->
+            WidgetKind.entries.forEach { k ->
+                if (themesObj.has(k.id)) {
+                    setWidgetTheme(k, WidgetTheme.fromId(themesObj.optString(k.id)))
+                }
+            }
+        }
+
+        root.optJSONArray("presets")?.let { arr ->
+            val list = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val kind = WidgetKind.entries.find { it.id == o.optString("kind") } ?: return@mapNotNull null
+                WidgetPreset(
+                    id = o.optString("id", UUID.randomUUID().toString()),
+                    kind = kind,
+                    name = o.optString("name", "Пресет"),
+                    baseTheme = WidgetTheme.fromId(o.optString("baseTheme")),
+                    bgColorHex = o.optString("bgColorHex").ifBlank { null },
+                    primaryTextColorHex = o.optString("primaryTextColorHex").ifBlank { null },
+                    secondaryTextColorHex = o.optString("secondaryTextColorHex").ifBlank { null },
+                    accentColorHex = o.optString("accentColorHex").ifBlank { null },
+                    customText = o.optString("customText", ""),
+                    imagePath = null
+                )
+            }
+            saveAllPresets(list)
+        }
+
+        root.optJSONArray("lessons")?.let { prefs.edit().putString(KEY_LESSONS, it.toString()).apply() }
+        root.optJSONArray("todos")?.let { prefs.edit().putString(KEY_TODOS, it.toString()).apply() }
+        root.optJSONArray("habits")?.let { prefs.edit().putString(KEY_HABITS, it.toString()).apply() }
+        root.optJSONArray("notes")?.let { prefs.edit().putString(KEY_QUICK_NOTES, it.toString()).apply() }
+        root.optJSONArray("scripts")?.let { prefs.edit().putString(KEY_CUSTOM_SCRIPTS, it.toString()).apply() }
+        root.optJSONObject("countdown")?.let {
+            if (it.has("targetDateIso")) {
+                prefs.edit().putString(KEY_COUNTDOWN, it.toString()).apply()
+            }
+        }
+        root.optJSONObject("weather")?.let { w ->
+            saveWeather(
+                getWeather().copy(
+                    city = w.optString("city", "Москва").ifBlank { "Москва" },
+                    latitude = w.optDouble("latitude", 55.7558),
+                    longitude = w.optDouble("longitude", 37.6173),
+                    updatedAtEpochMs = 0L
+                )
+            )
+        }
+        true
+    }.getOrDefault(false)
 }

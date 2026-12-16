@@ -1,5 +1,6 @@
 package com.mywidgets.app.domain.usecase
 
+import com.mywidgets.app.domain.model.DayScheduleSummary
 import com.mywidgets.app.domain.model.Lesson
 import com.mywidgets.app.domain.model.NextLessonSummary
 import java.time.DayOfWeek
@@ -104,6 +105,62 @@ class GetNextLessonUseCase {
         )
     }
 
+    /**
+     * Returns today's remaining/full timetable while lessons are still ongoing or upcoming today;
+     * once today's classes finish, automatically rolls over to the next scheduled school day.
+     */
+    fun getDaySchedule(
+        lessons: List<Lesson>,
+        now: LocalDateTime = LocalDateTime.now()
+    ): DayScheduleSummary {
+        val currentDow = now.dayOfWeek.value
+        val currentTime = now.toLocalTime()
+
+        val todayLessons = lessons
+            .filter { it.dayOfWeek == currentDow }
+            .sortedBy { parseTime(it.startTime) ?: LocalTime.MAX }
+
+        if (todayLessons.isNotEmpty()) {
+            val activeOrUpcoming = todayLessons.firstOrNull { lesson ->
+                val end = parseTime(lesson.endTime) ?: parseTime(lesson.startTime) ?: return@firstOrNull false
+                currentTime.isBefore(end)
+            }
+            if (activeOrUpcoming != null) {
+                return DayScheduleSummary(
+                    dayLabel = "Сегодня · ${dayShortName(now.dayOfWeek)}",
+                    lessons = todayLessons,
+                    activeLessonId = activeOrUpcoming.id
+                )
+            }
+        }
+
+        for (offset in 1..7) {
+            val nextDate = now.plusDays(offset.toLong())
+            val dow = nextDate.dayOfWeek.value
+            val dayLessons = lessons
+                .filter { it.dayOfWeek == dow }
+                .sortedBy { parseTime(it.startTime) ?: LocalTime.MAX }
+            if (dayLessons.isNotEmpty()) {
+                val label = if (offset == 1) {
+                    "Завтра · ${dayShortName(nextDate.dayOfWeek)}"
+                } else {
+                    dayFullName(nextDate.dayOfWeek)
+                }
+                return DayScheduleSummary(
+                    dayLabel = label,
+                    lessons = dayLessons,
+                    activeLessonId = dayLessons.first().id
+                )
+            }
+        }
+
+        return DayScheduleSummary(
+            dayLabel = "Расписание пусто",
+            lessons = emptyList(),
+            activeLessonId = null
+        )
+    }
+
     private fun formatDuration(totalMinutes: Long): String {
         val hours = totalMinutes / 60
         val mins = totalMinutes % 60
@@ -115,7 +172,8 @@ class GetNextLessonUseCase {
     }
 
     private fun parseTime(value: String): LocalTime? = runCatching {
-        LocalTime.parse(value.trim(), timeFormatter)
+        val norm = DateParser.normalizeTimeOrNull(value) ?: return null
+        LocalTime.parse(norm, timeFormatter)
     }.getOrNull()
 
     private fun dayShortName(dow: DayOfWeek): String = when (dow) {
@@ -126,5 +184,15 @@ class GetNextLessonUseCase {
         DayOfWeek.FRIDAY -> "Пт"
         DayOfWeek.SATURDAY -> "Сб"
         DayOfWeek.SUNDAY -> "Вс"
+    }
+
+    private fun dayFullName(dow: DayOfWeek): String = when (dow) {
+        DayOfWeek.MONDAY -> "Понедельник"
+        DayOfWeek.TUESDAY -> "Вторник"
+        DayOfWeek.WEDNESDAY -> "Среда"
+        DayOfWeek.THURSDAY -> "Четверг"
+        DayOfWeek.FRIDAY -> "Пятница"
+        DayOfWeek.SATURDAY -> "Суббота"
+        DayOfWeek.SUNDAY -> "Воскресенье"
     }
 }

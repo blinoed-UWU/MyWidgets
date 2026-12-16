@@ -2,11 +2,9 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
@@ -14,13 +12,9 @@ import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.presentation.MainActivity
 
-class ClockWidgetProvider : AppWidgetProvider() {
+class ClockWidgetProvider : BaseWidgetProvider() {
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -28,7 +22,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, ClockWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -37,11 +31,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_clock)
-            val palette = WidgetThemeHelper.applyPreset(views, preset)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tc_clock_time, 34f, 22f, size.isCompactHeight || size.isCompactWidth)
-            views.setViewVisibility(R.id.tc_clock_date, if (size.isCompactHeight && size.isCompactWidth) View.GONE else View.VISIBLE)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            val timeSp = when {
+                size.isTiny -> 18f
+                size.isCompactHeight || size.isCompactWidth -> 24f
+                size.isExpandedHeight -> 42f
+                else -> 34f
+            }
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tc_clock_time, timeSp, timeSp, false)
+            views.setViewVisibility(R.id.tc_clock_date, if (size.isTiny || (size.isCompactHeight && size.isCompactWidth)) View.GONE else View.VISIBLE)
 
             views.setTextColor(R.id.tc_clock_time, palette.primaryTextColor)
             views.setTextColor(R.id.tc_clock_date, palette.secondaryTextColor)

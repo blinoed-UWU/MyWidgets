@@ -2,32 +2,25 @@ package com.mywidgets.app.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
 
-class FocusTaskWidgetProvider : AppWidgetProvider() {
+class FocusTaskWidgetProvider : BaseWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
+    override fun onCustomAction(context: Context, intent: Intent) {
         if (intent.action == ACTION_TOGGLE_FOCUS_TASK) {
             WidgetStore(context).toggleFocusTaskDone()
             updateAll(context)
         }
     }
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { updateWidget(context, appWidgetManager, it) }
-    }
-
-    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+    override fun renderInstance(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         updateWidget(context, appWidgetManager, appWidgetId)
     }
 
@@ -37,7 +30,7 @@ class FocusTaskWidgetProvider : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, FocusTaskWidgetProvider::class.java))
-            ids.forEach { updateWidget(context, manager, it) }
+            ids.forEach { runCatching { updateWidget(context, manager, it) } }
         }
 
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
@@ -47,14 +40,13 @@ class FocusTaskWidgetProvider : AppWidgetProvider() {
             val size = WidgetThemeHelper.sizeModeFor(manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_focus_task)
-            val palette = WidgetThemeHelper.applyPreset(views, preset, context)
+            val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
-            views.setViewVisibility(R.id.tv_focus_task_header, if (size.isCompactHeight) View.GONE else View.VISIBLE)
-            if (size.isCompactHeight) views.setViewVisibility(R.id.tv_custom_overlay, View.GONE)
+            views.setViewVisibility(R.id.tv_focus_task_header, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
 
             views.setTextViewText(R.id.tv_focus_task_check, if (task.done) "●" else "○")
             views.setTextViewText(R.id.tv_focus_task_title, task.title)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_focus_task_title, 15f, 12f, size.isCompactHeight || size.isCompactWidth)
+            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_focus_task_title, 15f, 12f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
 
             views.setTextColor(R.id.tv_focus_task_header, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_focus_task_check, palette.accentTextColor)
