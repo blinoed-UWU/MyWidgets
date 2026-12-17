@@ -13,6 +13,7 @@ import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.data.remote.WeatherCodeMapper
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
 import com.mywidgets.app.domain.usecase.RunCustomWidgetScriptUseCase
 import com.mywidgets.app.domain.usecase.ScriptContext
@@ -35,7 +36,7 @@ class CustomScriptWidgetProvider : BaseWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(appWidgetId, WidgetKind.CUSTOM_PYTHON)
             val script = store.getActiveScript()
-            val size = WidgetThemeHelper.sizeModeFor(appWidgetManager, appWidgetId)
+            val size = WidgetThemeHelper.sizeModeFor(context, appWidgetManager, appWidgetId)
 
             // Execute Python DSL live on every widget refresh so time/battery/lessons/weather stay up to date
             val bs = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -68,22 +69,62 @@ class CustomScriptWidgetProvider : BaseWidgetProvider() {
 
             views.setTextViewText(R.id.tv_custom_title, result.title)
             views.setTextViewText(R.id.tv_custom_body, result.body)
-            views.setTextViewText(R.id.tv_custom_badge, result.badge)
-            views.setViewVisibility(R.id.tv_custom_badge, if (size.isTiny) View.GONE else View.VISIBLE)
 
-            if (result.footer.isNotBlank() && !size.isCompactHeight && !size.isTiny) {
-                views.setViewVisibility(R.id.tv_custom_footer, View.VISIBLE)
-                views.setTextViewText(R.id.tv_custom_footer, result.footer)
-            } else {
-                views.setViewVisibility(R.id.tv_custom_footer, View.GONE)
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    val shortBadge = result.badge.take(4)
+                    views.setTextViewText(R.id.tv_custom_badge, shortBadge)
+                    views.setViewVisibility(R.id.tv_custom_badge, if (shortBadge.isNotBlank()) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.tv_custom_footer, View.GONE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_custom_body, 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_title, 10.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_badge, 8.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_body, 9.5f)
+                }
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setTextViewText(R.id.tv_custom_badge, result.badge)
+                    views.setViewVisibility(R.id.tv_custom_badge, if (result.badge.isNotBlank()) View.VISIBLE else View.GONE)
+                    val showFooter = size.isWide && result.footer.isNotBlank() && size.heightDp >= 64
+                    views.setViewVisibility(R.id.tv_custom_footer, if (showFooter) View.VISIBLE else View.GONE)
+                    if (showFooter) views.setTextViewText(R.id.tv_custom_footer, result.footer)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_custom_body, if (showFooter) 1 else 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_title, if (size.isWide) 13f else 11.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_badge, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_body, if (size.isWide) 11f else 10f)
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setTextViewText(R.id.tv_custom_badge, result.badge.take(6))
+                    views.setViewVisibility(R.id.tv_custom_badge, if (result.badge.isNotBlank()) View.VISIBLE else View.GONE)
+                    val showFooter = result.footer.isNotBlank()
+                    views.setViewVisibility(R.id.tv_custom_footer, if (showFooter) View.VISIBLE else View.GONE)
+                    if (showFooter) views.setTextViewText(R.id.tv_custom_footer, result.footer)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_custom_body, if (size.isExpandedHeight) 6 else 4)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_title, 11.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_badge, 9f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_body, 10.5f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD,
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setTextViewText(R.id.tv_custom_badge, result.badge)
+                    views.setViewVisibility(R.id.tv_custom_badge, if (result.badge.isNotBlank()) View.VISIBLE else View.GONE)
+                    val showFooter = result.footer.isNotBlank()
+                    views.setViewVisibility(R.id.tv_custom_footer, if (showFooter) View.VISIBLE else View.GONE)
+                    if (showFooter) views.setTextViewText(R.id.tv_custom_footer, result.footer)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_custom_body, if (size.isLargeCard) 6 else 3)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_title, if (size.isCompactCard) 13f else 14.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_badge, 10f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_custom_body, if (size.isCompactCard) 11.5f else 12.5f)
+                }
             }
-
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_custom_title, 14f, 11.5f, size.isTiny || size.isCompactHeight)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_custom_body, 12f, 10f, size.isTiny || size.isCompactHeight)
 
             views.setTextColor(R.id.tv_custom_title, palette.primaryTextColor)
             views.setTextColor(R.id.tv_custom_body, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_custom_badge, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.tv_custom_badge, palette.accentTextColor)
             views.setTextColor(R.id.tv_custom_footer, palette.accentTextColor)
 
             views.setOnClickPendingIntent(

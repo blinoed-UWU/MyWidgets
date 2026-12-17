@@ -10,12 +10,16 @@ data class MonthMatrixResult(
     val daysTotal: Int,
     val daysLeft: Int,
     val fullGrid: String,
-    val compactGrid: String
+    val compactGrid: String,
+    val narrowGrid: String = fullGrid,
+    val microGrid: String = compactGrid,
+    val shortMonthTitle: String = monthTitle
 )
 
 object MonthMatrixFormatter {
 
     private val monthTitleFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
+    private val shortMonthFmt = DateTimeFormatter.ofPattern("LLL", Locale("ru"))
 
     fun build(today: LocalDate = LocalDate.now()): MonthMatrixResult {
         val totalDays = today.lengthOfMonth()
@@ -25,42 +29,50 @@ object MonthMatrixFormatter {
 
         val cells = mutableListOf<String>()
         repeat(firstDowOffset) { cells.add(" ") }
-        for (day in 1..totalDays) {
-            val ch = when {
+        val dayDots = (1..totalDays).map { day ->
+            when {
                 day < passed -> "●"
                 day == passed -> "◉"
                 else -> "○"
             }
-            cells.add(ch)
         }
+        cells.addAll(dayDots)
 
         val fullGrid = cells.chunked(7).joinToString("\n") { row ->
             row.joinToString(" ")
         }
 
-        // Compact 10-dot progress strip for tiny/1-row widgets
-        val filledTen = ((passed * 10.0) / totalDays).toInt().coerceIn(0, 10)
-        val compactGrid = buildString {
-            for (i in 1..10) {
-                append(
-                    when {
-                        i < filledTen -> "●"
-                        i == filledTen && filledTen > 0 -> "◉"
-                        else -> "○"
-                    }
-                )
-                if (i < 10) append(' ')
-            }
+        // Narrow 4-column dot matrix for 1x2 / 1x3 / 1x4 tall columns
+        val narrowGrid = dayDots.chunked(4).joinToString("\n") { row ->
+            row.joinToString(" ")
         }
 
+        // Compact 10-dot horizontal progress strip for wide 1-row widgets
+        val filledTen = ((passed * 10.0) / totalDays).toInt().coerceIn(0, 10)
+        val tenDots = (1..10).map { i ->
+            when {
+                i < filledTen -> "●"
+                i == filledTen && filledTen > 0 -> "◉"
+                else -> "○"
+            }
+        }
+        val compactGrid = tenDots.joinToString(" ")
+
+        // Micro 2x5 dot grid for true 1x1 squares
+        val microGrid = tenDots.chunked(5).joinToString("\n") { it.joinToString(" ") }
+
         val title = today.format(monthTitleFmt).replaceFirstChar { it.uppercase() }
+        val shortTitle = today.format(shortMonthFmt).trimEnd('.').replaceFirstChar { it.uppercase() }
         return MonthMatrixResult(
             monthTitle = title,
             daysPassed = passed,
             daysTotal = totalDays,
             daysLeft = left,
             fullGrid = fullGrid,
-            compactGrid = compactGrid
+            compactGrid = compactGrid,
+            narrowGrid = narrowGrid,
+            microGrid = microGrid,
+            shortMonthTitle = shortTitle
         )
     }
 }

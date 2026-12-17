@@ -21,6 +21,7 @@
         android:gravity="center_vertical">
 
         <LinearLayout
+            android:id="@+id/row_lesson_top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -42,13 +43,13 @@
                 android:id="@+id/tv_lesson_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_pill_accent"
                 android:paddingLeft="8dp"
                 android:paddingRight="8dp"
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
-                android:text="Осталось уроков: 3"
+                android:text="3 ур."
                 android:textSize="10sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -56,6 +57,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/row_lesson_main"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -84,9 +86,39 @@
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:textColor="#9CA3AF" />
+
+            <TextView
+                android:id="@+id/tv_lesson_badge_inline"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_pill_accent"
+                android:paddingLeft="7dp"
+                android:paddingRight="7dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:text="3 ур."
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:visibility="gone"
+                android:textColor="#818CF8" />
         </LinearLayout>
 
+        <ProgressBar
+            android:id="@+id/pb_lesson_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="3dp"
+            android:max="100"
+            android:progress="40"
+            android:visibility="gone"
+            android:progressDrawable="@drawable/widget_progress_bar" />
+
         <LinearLayout
+            android:id="@+id/row_lesson_meta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -100,6 +132,7 @@
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:maxLines="1"
+                android:ellipsize="end"
                 android:textColor="#818CF8" />
 
             <TextView
@@ -115,6 +148,18 @@
                 android:ellipsize="end"
                 android:textColor="#9CA3AF" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_lesson_status_stacked"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:text=""
+            android:textSize="10sp"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:visibility="gone"
+            android:textColor="#9CA3AF" />
 
         <TextView
             android:id="@+id/tv_lesson_following"

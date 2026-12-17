@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MyWidgets</string>
+    <string name="widget_smart_brief_desc">Живая сводка дня: дата, текущий/следующий урок, погода, открытые задачи и заряд батареи</string>
     <string name="widget_next_lesson_desc">Текущий или следующий урок, кабинет, время до начала/конца и остаток уроков</string>
     <string name="widget_daily_schedule_desc">Полное расписание уроков на день со временем, кабинетами и выделением текущего урока</string>
     <string name="widget_weather_desc">Минималистичная погода: температура, ощущения, ветер и город без лишней графики</string>

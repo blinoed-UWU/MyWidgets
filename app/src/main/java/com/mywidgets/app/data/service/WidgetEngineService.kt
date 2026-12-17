@@ -25,6 +25,7 @@ import com.mywidgets.app.widgets.DeviceStatsWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
 import com.mywidgets.app.widgets.MonthDotMatrixWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
+import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import com.mywidgets.app.widgets.WeekStripWidgetProvider
 import com.mywidgets.app.widgets.YearProgressWidgetProvider
@@ -71,6 +72,7 @@ class WidgetEngineService : Service() {
                             runCatching {
                                 DayProgressWidgetProvider.updateAll(applicationContext)
                                 DeviceStatsWidgetProvider.updateAll(applicationContext)
+                                SmartBriefWidgetProvider.updateAll(applicationContext)
                                 CustomScriptWidgetProvider.updateAll(applicationContext)
                             }
                         }
@@ -150,6 +152,7 @@ class WidgetEngineService : Service() {
     }
 
     private fun refreshTimeSensitiveWidgets() {
+        SmartBriefWidgetProvider.updateAll(applicationContext)
         NextLessonWidgetProvider.updateAll(applicationContext)
         DailyScheduleWidgetProvider.updateAll(applicationContext)
         DayProgressWidgetProvider.updateAll(applicationContext)
@@ -192,7 +195,11 @@ class WidgetEngineService : Service() {
                 }
 
                 if (screenOn && now - lastWeatherRefreshAt >= 30 * 60_000L) {
-                    if (runCatching { WeatherWidgetProvider.hasActiveWidgets(applicationContext) }.getOrDefault(false)) {
+                    val needsWeather = runCatching {
+                        WeatherWidgetProvider.hasActiveWidgets(applicationContext) ||
+                            SmartBriefWidgetProvider.hasActiveWidgets(applicationContext)
+                    }.getOrDefault(false)
+                    if (needsWeather) {
                         lastWeatherRefreshAt = now
                         scope.launch(Dispatchers.IO) {
                             runCatching { WeatherWidgetProvider.fetchAndRefresh(applicationContext) }

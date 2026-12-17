@@ -34,20 +34,24 @@
                 android:text="2026"
                 android:textSize="11sp"
                 android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
                 android:textColor="#9CA3AF" />
 
             <TextView
                 android:id="@+id/tv_month_pct"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_pill_accent"
                 android:paddingLeft="8dp"
                 android:paddingRight="8dp"
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
-                android:text="Мес: 19%"
+                android:text="Мес: 55%"
                 android:textSize="10sp"
                 android:textStyle="bold"
+                android:maxLines="1"
                 android:textColor="#818CF8" />
         </LinearLayout>
 
@@ -57,20 +61,33 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
-            android:text="Год: 93%"
+            android:text="Год: 96%"
             android:textSize="20sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#F9FAFB" />
 
         <ProgressBar
             android:id="@+id/pb_year_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="8dp"
+            android:layout_height="6dp"
             android:max="100"
-            android:progress="93"
+            android:progress="96"
             android:progressDrawable="@drawable/widget_progress_bar" />
+
+        <TextView
+            android:id="@+id/tv_year_footer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Мес: 55%"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:visibility="gone"
+            android:textColor="#818CF8" />
 
         <TextView
             android:id="@+id/tv_custom_overlay"

@@ -28,6 +28,7 @@
             android:textSize="11sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#9CA3AF" />
 
         <TextView
@@ -37,10 +38,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:fontFamily="monospace"
-            android:text="Пн  Вт  Ср  Чт  Пт  Сб [Вс]"
+            android:text="Пн Вт Ср [Чт 17] Пт Сб Вс"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:maxLines="1"
+            android:maxLines="7"
             android:ellipsize="end"
             android:textColor="#F9FAFB" />
 

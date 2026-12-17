@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +47,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,7 +80,9 @@ import com.mywidgets.app.presentation.screens.ScheduleScreen
 import com.mywidgets.app.presentation.screens.WidgetsHomeScreen
 import com.mywidgets.app.presentation.state.refreshAllWidgets
 import com.mywidgets.app.presentation.theme.MyWidgetsTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -201,17 +206,31 @@ fun MyWidgetsApp(
                     titleContentColor = colors.onBackground
                 ),
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = when (selectedTab) {
                                 0 -> "MyWidgets"
                                 1 -> "Мои уроки"
                                 else -> "Python-студия"
                             },
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("v${BuildConfig.VERSION_NAME}", fontSize = 11.sp, color = colors.primary)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.primaryContainer
+                        ) {
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -226,7 +245,7 @@ fun MyWidgetsApp(
                                 AppThemeMode.LIGHT -> Icons.Rounded.LightMode
                                 AppThemeMode.DARK -> Icons.Rounded.DarkMode
                             },
-                            contentDescription = "Тема: ${appThemeMode.label}"
+                            contentDescription = "Переключить тему (сейчас: ${appThemeMode.label})"
                         )
                     }
                     IconButton(onClick = {
@@ -243,7 +262,7 @@ fun MyWidgetsApp(
                             }
                         }
                     }) {
-                        Icon(Icons.Rounded.SystemUpdate, contentDescription = "Обновления")
+                        Icon(Icons.Rounded.SystemUpdate, contentDescription = "Проверить обновления")
                     }
                     IconButton(onClick = { showSettingsDialog = true }) {
                         Icon(Icons.Rounded.Settings, contentDescription = "Настройки и резервная копия")
@@ -252,23 +271,26 @@ fun MyWidgetsApp(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = colors.surface) {
+            NavigationBar(
+                containerColor = colors.surface,
+                tonalElevation = 0.dp
+            ) {
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { onTabSelected(0) },
-                    icon = { Icon(Icons.Rounded.Widgets, null) },
+                    icon = { Icon(Icons.Rounded.Widgets, contentDescription = null) },
                     label = { Text("Виджеты") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { onTabSelected(1) },
-                    icon = { Icon(Icons.Rounded.Schedule, null) },
+                    icon = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
                     label = { Text("Уроки") }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { onTabSelected(2) },
-                    icon = { Icon(Icons.Rounded.Code, null) },
+                    icon = { Icon(Icons.Rounded.Code, contentDescription = null) },
                     label = { Text("Python") }
                 )
             }
@@ -356,24 +378,33 @@ private fun SettingsAndBackupDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     var bgEnabled by remember { mutableStateOf(store.isBackgroundEngineEnabled()) }
+    var isBackupBusy by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
         if (uri != null) {
-            val ok = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(store.exportAllToJson().toByteArray(Charsets.UTF_8))
+            isBackupBusy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val payload = store.exportAllToJson().toByteArray(Charsets.UTF_8)
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(payload)
+                        } ?: return@runCatching false
+                        true
+                    }.getOrDefault(false)
                 }
-                true
-            }.getOrDefault(false)
-            Toast.makeText(
-                context,
-                if (ok) "Резервная копия сохранена" else "Не удалось сохранить файл",
-                Toast.LENGTH_SHORT
-            ).show()
+                isBackupBusy = false
+                Toast.makeText(
+                    context,
+                    if (ok) "Резервная копия сохранена" else "Не удалось сохранить файл",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -381,22 +412,28 @@ private fun SettingsAndBackupDialog(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            val ok = runCatching {
-                val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: return@runCatching false
-                store.importAllFromJson(text)
-            }.getOrDefault(false)
-            if (ok) {
-                Toast.makeText(context, "Настройки и виджеты восстановлены", Toast.LENGTH_SHORT).show()
-                onBackupImported()
-            } else {
-                Toast.makeText(context, "Неверный формат файла резервной копии", Toast.LENGTH_LONG).show()
+            isBackupBusy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: return@runCatching false
+                        store.importAllFromJson(text)
+                    }.getOrDefault(false)
+                }
+                isBackupBusy = false
+                if (ok) {
+                    Toast.makeText(context, "Настройки и виджеты восстановлены", Toast.LENGTH_SHORT).show()
+                    onBackupImported()
+                } else {
+                    Toast.makeText(context, "Неверный формат файла резервной копии", Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isBackupBusy) onDismiss() },
         title = { Text("Настройки и совместимость") },
         text = {
             Column(
@@ -421,7 +458,7 @@ private fun SettingsAndBackupDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Фоновый движок", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Фоновый движок", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
                         Text("Обновление уроков, таймера и 3D-фигур", fontSize = 11.sp, color = colors.onSurfaceVariant)
                     }
                     Switch(
@@ -475,14 +512,25 @@ private fun SettingsAndBackupDialog(
                 }
 
                 HorizontalDivider()
-                Text("Резервная копия", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Резервная копия", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                    if (isBackupBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
+                        enabled = !isBackupBusy,
                         onClick = { exportLauncher.launch("MyWidgets-backup.json") },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Экспорт JSON", fontSize = 12.sp) }
                     OutlinedButton(
+                        enabled = !isBackupBusy,
                         onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
@@ -491,7 +539,7 @@ private fun SettingsAndBackupDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Готово") }
+            TextButton(enabled = !isBackupBusy, onClick = onDismiss) { Text("Готово") }
         }
     )
 }

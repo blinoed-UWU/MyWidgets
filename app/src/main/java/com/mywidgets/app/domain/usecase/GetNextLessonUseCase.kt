@@ -33,10 +33,16 @@ class GetNextLessonUseCase {
             if (currentIdx >= 0) {
                 val current = todayLessons[currentIdx]
                 val following = todayLessons.getOrNull(currentIdx + 1)
+                val start = parseTime(current.startTime)
                 val end = parseTime(current.endTime)
                 val minsLeft = if (end != null) {
                     Duration.between(currentTime, end).toMinutes().coerceAtLeast(1)
                 } else 0L
+                val progressPct = if (start != null && end != null) {
+                    val totalSecs = Duration.between(start, end).seconds.coerceAtLeast(60L)
+                    val elapsedSecs = Duration.between(start, currentTime).seconds.coerceIn(0L, totalSecs)
+                    ((elapsedSecs * 100L) / totalSecs).toInt().coerceIn(1, 100)
+                } else 0
                 val remaining = (todayLessons.size - 1 - currentIdx).coerceAtLeast(0)
                 return NextLessonSummary(
                     currentOrNext = current,
@@ -44,7 +50,9 @@ class GetNextLessonUseCase {
                     isCurrent = true,
                     statusText = "До конца: ${formatDuration(minsLeft)}",
                     remainingCount = remaining,
-                    dayLabel = "Сегодня"
+                    dayLabel = "Сегодня",
+                    shortStatusText = formatShortDuration(minsLeft),
+                    progressPercent = progressPct
                 )
             }
 
@@ -66,7 +74,9 @@ class GetNextLessonUseCase {
                     isCurrent = false,
                     statusText = "До начала: ${formatDuration(minsUntil)}",
                     remainingCount = remaining,
-                    dayLabel = "Сегодня"
+                    dayLabel = "Сегодня",
+                    shortStatusText = "через ${formatShortDuration(minsUntil)}",
+                    progressPercent = 0
                 )
             }
         }
@@ -90,7 +100,9 @@ class GetNextLessonUseCase {
                     isCurrent = false,
                     statusText = "$label · через ${formatDuration(minsUntil)}",
                     remainingCount = dayLessons.size,
-                    dayLabel = label
+                    dayLabel = label,
+                    shortStatusText = label,
+                    progressPercent = 0
                 )
             }
         }
@@ -101,7 +113,9 @@ class GetNextLessonUseCase {
             isCurrent = false,
             statusText = "Расписание пусто",
             remainingCount = 0,
-            dayLabel = "—"
+            dayLabel = "—",
+            shortStatusText = "Пусто",
+            progressPercent = 0
         )
     }
 
@@ -168,6 +182,16 @@ class GetNextLessonUseCase {
             hours > 0 && mins > 0 -> "$hours ч $mins мин"
             hours > 0 -> "$hours ч"
             else -> "$mins мин"
+        }
+    }
+
+    private fun formatShortDuration(totalMinutes: Long): String {
+        val hours = totalMinutes / 60
+        val mins = totalMinutes % 60
+        return when {
+            hours > 0 && mins > 0 -> "${hours}ч ${mins}м"
+            hours > 0 -> "${hours}ч"
+            else -> "${mins}м"
         }
     }
 

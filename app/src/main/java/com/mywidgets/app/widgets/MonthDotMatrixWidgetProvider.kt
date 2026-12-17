@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.usecase.MonthMatrixFormatter
 import com.mywidgets.app.presentation.MainActivity
 
@@ -29,32 +30,80 @@ class MonthDotMatrixWidgetProvider : BaseWidgetProvider() {
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.MONTH_DOT_MATRIX)
-            val size = WidgetThemeHelper.sizeModeFor(manager, id)
+            val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
             val matrix = MonthMatrixFormatter.build()
 
             val views = RemoteViews(context.packageName, R.layout.widget_month_dot_matrix)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
-            views.setTextViewText(R.id.tv_matrix_month, matrix.monthTitle)
-            views.setTextViewText(R.id.tv_matrix_left, "ост. ${matrix.daysLeft} дн.")
-            views.setTextViewText(
-                R.id.tv_matrix_grid,
-                if (size.isTiny || size.isCompactHeight) matrix.compactGrid else matrix.fullGrid
-            )
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.tv_matrix_month, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_matrix_left, View.GONE)
+                    views.setTextViewText(R.id.tv_matrix_month, "${matrix.shortMonthTitle} ${matrix.daysPassed}")
+                    views.setTextViewText(R.id.tv_matrix_grid, matrix.microGrid)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_month, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_grid, 9.5f)
+                }
 
-            views.setViewVisibility(R.id.tv_matrix_month, if (size.isTiny) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.tv_matrix_left, if (size.isTiny || size.isCompactWidth) View.GONE else View.VISIBLE)
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(R.id.tv_matrix_month, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_matrix_left, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.tv_matrix_month,
+                        if (size.isWide) matrix.monthTitle else matrix.shortMonthTitle
+                    )
+                    views.setTextViewText(
+                        R.id.tv_matrix_left,
+                        if (size.isWide) "ост. ${matrix.daysLeft} дн." else "${matrix.daysLeft}д"
+                    )
+                    views.setTextViewText(R.id.tv_matrix_grid, matrix.compactGrid)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_month, 10.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_grid, if (size.isWide) 12f else 9.5f)
+                }
 
-            WidgetThemeHelper.applyAdaptiveTextSize(
-                views,
-                R.id.tv_matrix_grid,
-                if (size.isExpandedHeight) 14f else 11.5f,
-                9.5f,
-                size.isTiny || size.isCompactHeight || size.isCompactWidth
-            )
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.tv_matrix_month, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_matrix_left, View.GONE)
+                    views.setTextViewText(R.id.tv_matrix_month, "${matrix.shortMonthTitle} · ${matrix.daysLeft}д")
+                    views.setTextViewText(R.id.tv_matrix_grid, matrix.narrowGrid)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_month, 10f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_matrix_grid,
+                        if (size.isExpandedHeight) 11.5f else 9.5f
+                    )
+                }
+
+                WidgetLayoutTier.COMPACT_CARD -> {
+                    views.setViewVisibility(R.id.tv_matrix_month, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_matrix_left, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_matrix_month, matrix.shortMonthTitle)
+                    views.setTextViewText(R.id.tv_matrix_left, "${matrix.daysLeft}д")
+                    views.setTextViewText(R.id.tv_matrix_grid, matrix.fullGrid)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_month, 11f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_grid, 10.5f)
+                }
+
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.tv_matrix_month, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_matrix_left, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_matrix_month, matrix.monthTitle)
+                    views.setTextViewText(R.id.tv_matrix_left, "ост. ${matrix.daysLeft} дн.")
+                    views.setTextViewText(R.id.tv_matrix_grid, matrix.fullGrid)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_matrix_month, 11.5f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_matrix_grid,
+                        if (size.isLargeCard) 14f else 12f
+                    )
+                }
+            }
 
             views.setTextColor(R.id.tv_matrix_month, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_matrix_left, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.tv_matrix_left, palette.accentTextColor)
             views.setTextColor(R.id.tv_matrix_grid, palette.primaryTextColor)
 
             val openPi = PendingIntent.getActivity(

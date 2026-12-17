@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.presentation.MainActivity
 
 class QuickNoteWidgetProvider : BaseWidgetProvider() {
@@ -38,20 +39,60 @@ class QuickNoteWidgetProvider : BaseWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(appWidgetId, WidgetKind.QUICK_NOTE)
             val note = store.getCurrentQuickNote()
-            val size = WidgetThemeHelper.sizeModeFor(appWidgetManager, appWidgetId)
+            val size = WidgetThemeHelper.sizeModeFor(context, appWidgetManager, appWidgetId)
 
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             views.setTextViewText(R.id.tv_note_title, note.title)
             views.setTextViewText(R.id.tv_note_body, note.body)
-            views.setViewVisibility(R.id.btn_note_next, if (size.isTiny) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_note_title, 13f, 11f, size.isTiny || size.isCompactHeight)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_note_body, 12f, 10f, size.isTiny || size.isCompactHeight)
+
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.btn_note_next, View.GONE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_note_body, 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_title, 10.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_body, 9.5f)
+                }
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(R.id.btn_note_next, View.VISIBLE)
+                    views.setTextViewText(R.id.btn_note_next, if (size.isWide) "Далее →" else "→")
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_note_body, 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_title, 12f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_body, 11f)
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.btn_note_next, View.VISIBLE)
+                    views.setTextViewText(R.id.btn_note_next, "→")
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_note_body, if (size.isExpandedHeight) 7 else 4)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_title, 11f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_body, 10.5f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD -> {
+                    views.setViewVisibility(R.id.btn_note_next, View.VISIBLE)
+                    views.setTextViewText(R.id.btn_note_next, "→")
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_note_body, 4)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_title, 12.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_body, 11.5f)
+                }
+
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.btn_note_next, View.VISIBLE)
+                    views.setTextViewText(R.id.btn_note_next, "Далее →")
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_note_body, if (size.isLargeCard) 8 else 4)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_title, 13.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_note_body, 12.5f)
+                }
+            }
 
             views.setTextColor(R.id.tv_note_title, palette.primaryTextColor)
             views.setTextColor(R.id.tv_note_body, palette.secondaryTextColor)
             views.setTextColor(R.id.btn_note_next, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.btn_note_next, palette.accentTextColor)
 
             views.setOnClickPendingIntent(
                 R.id.btn_note_next,

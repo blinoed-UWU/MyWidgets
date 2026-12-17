@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
@@ -33,10 +36,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +66,8 @@ import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.domain.usecase.DateParser
+import com.mywidgets.app.presentation.components.WidgetPreviewSize
+import com.mywidgets.app.presentation.components.WidgetSizePreviewSelector
 import com.mywidgets.app.presentation.components.WidgetThemePreviewCard
 import com.mywidgets.app.presentation.state.DashboardSnapshot
 import com.mywidgets.app.presentation.state.loadSnapshotAsync
@@ -69,22 +79,36 @@ import com.mywidgets.app.widgets.FocusTaskWidgetProvider
 import com.mywidgets.app.widgets.QuickCounterWidgetProvider
 import java.time.LocalDate
 
-private enum class WidgetCategory(val label: String) {
-    ALL("Все (20)"),
+private enum class WidgetCategory(val baseLabel: String) {
+    ALL("Все"),
     STUDY("Учёба"),
     PRODUCTIVITY("Продуктивность"),
     WEATHER_TIME("Погода и время"),
-    DESIGN("Дизайн и код")
+    DESIGN("Дизайн и код");
+
+    fun displayLabel(totalCount: Int): String =
+        if (this == ALL) "$baseLabel ($totalCount)" else baseLabel
 }
 
 private fun WidgetKind.category(): WidgetCategory = when (this) {
-    WidgetKind.NEXT_LESSON, WidgetKind.DAILY_SCHEDULE, WidgetKind.FOCUS_TIMER, WidgetKind.QUICK_NOTE -> WidgetCategory.STUDY
-    WidgetKind.FOCUS_TASK, WidgetKind.TODO_CHECKLIST, WidgetKind.HABIT_TRACKER,
-    WidgetKind.QUICK_COUNTER, WidgetKind.COUNTDOWN, WidgetKind.QUICK_LAUNCH -> WidgetCategory.PRODUCTIVITY
+    WidgetKind.SMART_BRIEF, WidgetKind.FOCUS_TASK, WidgetKind.TODO_CHECKLIST,
+    WidgetKind.HABIT_TRACKER, WidgetKind.QUICK_COUNTER, WidgetKind.COUNTDOWN,
+    WidgetKind.QUICK_LAUNCH -> WidgetCategory.PRODUCTIVITY
+    WidgetKind.NEXT_LESSON, WidgetKind.DAILY_SCHEDULE, WidgetKind.FOCUS_TIMER,
+    WidgetKind.QUICK_NOTE -> WidgetCategory.STUDY
     WidgetKind.WEATHER_MINIMAL, WidgetKind.CLOCK, WidgetKind.WEEK_STRIP,
-    WidgetKind.DAY_PROGRESS, WidgetKind.YEAR_PROGRESS, WidgetKind.MONTH_DOT_MATRIX -> WidgetCategory.WEATHER_TIME
-    WidgetKind.ASCII_SHAPE, WidgetKind.DEVICE_STATS, WidgetKind.QUOTE_CALM, WidgetKind.CUSTOM_PYTHON -> WidgetCategory.DESIGN
+    WidgetKind.DAY_PROGRESS, WidgetKind.YEAR_PROGRESS,
+    WidgetKind.MONTH_DOT_MATRIX -> WidgetCategory.WEATHER_TIME
+    WidgetKind.ASCII_SHAPE, WidgetKind.DEVICE_STATS, WidgetKind.QUOTE_CALM,
+    WidgetKind.CUSTOM_PYTHON -> WidgetCategory.DESIGN
 }
+
+private val HomeCardShape = RoundedCornerShape(22.dp)
+private val BannerShape = RoundedCornerShape(20.dp)
+private val ActionButtonShape = RoundedCornerShape(12.dp)
+private val SearchShape = RoundedCornerShape(16.dp)
+private val BadgePillShape = RoundedCornerShape(999.dp)
+private val CompactButtonPadding = PaddingValues(horizontal = 11.dp, vertical = 9.dp)
 
 @Composable
 fun WidgetsHomeScreen(
@@ -93,8 +117,19 @@ fun WidgetsHomeScreen(
     onNavigateTab: (Int) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var snapshotTick by remember { mutableIntStateOf(0) }
     var snapshotState by remember { mutableStateOf<DashboardSnapshot?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                snapshotTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(snapshotTick, externalReloadTick) {
         snapshotState = loadSnapshotAsync(context, store)
@@ -110,6 +145,7 @@ fun WidgetsHomeScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(WidgetCategory.ALL) }
+    var previewSize by remember { mutableStateOf(WidgetPreviewSize.AUTO) }
     var presetManagerKind by remember { mutableStateOf<WidgetKind?>(null) }
     var showAsciiPicker by remember { mutableStateOf(false) }
     var showFocusTaskDialog by remember { mutableStateOf(false) }
@@ -122,6 +158,7 @@ fun WidgetsHomeScreen(
     var showWeatherDialog by remember { mutableStateOf(false) }
     var showQuickLaunchDialog by remember { mutableStateOf(false) }
 
+    val totalWidgetCount = WidgetKind.entries.size
     val visibleWidgets = remember(selectedCategory, searchQuery) {
         val q = searchQuery.trim().lowercase()
         WidgetKind.entries.filter { kind ->
@@ -144,17 +181,47 @@ fun WidgetsHomeScreen(
     ) {
         item(key = "bg_engine_card", span = { GridItemSpan(maxLineSpan) }) {
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = BannerShape,
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
                 border = BorderStroke(1.dp, colors.outline)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Фоновый движок и живые виджеты", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onSurface)
-                        Text("Живое вращение 3D-фигур, уроки, погода и авто-тема", fontSize = 11.sp, color = colors.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Фоновый движок",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = colors.onSurface
+                            )
+                            if (snapshot.totalPinnedWidgets > 0) {
+                                Surface(
+                                    shape = BadgePillShape,
+                                    color = colors.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = "На экране: ${snapshot.totalPinnedWidgets}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSecondaryContainer,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Живые уроки, сводка дня, погода, таймер и 3D-фигуры",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariant
+                        )
                     }
                     Switch(
                         checked = snapshot.bgEngineEnabled,
@@ -172,29 +239,78 @@ fun WidgetsHomeScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Поиск среди 20 виджетов...", fontSize = 13.sp) },
+                placeholder = { Text("Поиск среди $totalWidgetCount виджетов...", fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Clear, contentDescription = "Очистить")
+                            Icon(Icons.Rounded.Clear, contentDescription = "Очистить поиск")
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = SearchShape,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         item(key = "category_filter", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(WidgetCategory.entries, key = { it.name }) { cat ->
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
-                        label = { Text(cat.label, fontSize = 12.sp) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(WidgetCategory.entries, key = { it.name }) { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat.displayLabel(totalWidgetCount), fontSize = 12.sp) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Сетка:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurfaceVariant
                     )
+                    WidgetSizePreviewSelector(
+                        selected = previewSize,
+                        onSelect = { previewSize = it },
+                        includeAuto = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (visibleWidgets.isEmpty()) {
+            item(key = "empty_search", span = { GridItemSpan(maxLineSpan) }) {
+                Card(
+                    shape = HomeCardShape,
+                    colors = CardDefaults.cardColors(containerColor = colors.surface),
+                    border = BorderStroke(1.dp, colors.outline)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Виджеты по запросу «${searchQuery.trim()}» не найдены",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = colors.onSurface
+                        )
+                        TextButton(onClick = {
+                            searchQuery = ""
+                            selectedCategory = WidgetCategory.ALL
+                        }) {
+                            Text("Показать все ($totalWidgetCount)")
+                        }
+                    }
                 }
             }
         }
@@ -205,30 +321,75 @@ fun WidgetsHomeScreen(
                 WidgetPreset("default_${kind.id}", kind, "Обычный", currentTheme)
             }
             val savedCount = snapshot.presetCounts[kind] ?: 0
+            val activeCount = snapshot.activeCounts[kind] ?: 0
 
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = HomeCardShape,
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.outline)
+                border = BorderStroke(
+                    width = if (activeCount > 0) 1.25.dp else 1.dp,
+                    color = if (activeCount > 0) colors.primary.copy(alpha = 0.45f) else colors.outline
+                )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(kind.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(2.dp))
-                            Text(kind.subtitle, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    kind.title,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (activeCount > 0) {
+                                    Surface(
+                                        shape = BadgePillShape,
+                                        color = colors.secondaryContainer
+                                    ) {
+                                        Text(
+                                            text = "На экране: $activeCount",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSecondaryContainer,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                kind.subtitle,
+                                fontSize = 12.sp,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         IconButton(onClick = { presetManagerKind = kind }) {
-                            Icon(Icons.Rounded.Palette, contentDescription = "Пресеты", tint = colors.primary)
+                            Icon(
+                                Icons.Rounded.Palette,
+                                contentDescription = "Студия пресетов для «${kind.title}»",
+                                tint = colors.primary
+                            )
                         }
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    WidgetThemePreviewCard(preset = defaultPreset, snapshot = snapshot)
+                    WidgetThemePreviewCard(
+                        preset = defaultPreset,
+                        snapshot = snapshot,
+                        previewSize = previewSize
+                    )
 
                     Spacer(Modifier.height(10.dp))
                     LazyRow(
@@ -250,85 +411,92 @@ fun WidgetsHomeScreen(
 
                     if (savedCount > 0) {
                         Spacer(Modifier.height(4.dp))
-                        Text("Своих пресетов: $savedCount", fontSize = 11.sp, color = colors.primary)
+                        Text(
+                            "Своих пресетов: $savedCount",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.primary
+                        )
                     }
 
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(
                             onClick = { pinWidget(context, store, kind, null) },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            shape = ActionButtonShape,
+                            contentPadding = CompactButtonPadding,
                             modifier = Modifier.weight(1f)
                         ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text("На экран", fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                             onClick = { presetManagerKind = kind },
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            shape = ActionButtonShape,
+                            contentPadding = CompactButtonPadding
                         ) { Text("Пресеты", fontSize = 12.sp, maxLines = 1) }
 
                         when (kind) {
-                            WidgetKind.NEXT_LESSON, WidgetKind.DAILY_SCHEDULE -> OutlinedButton(
+                            WidgetKind.SMART_BRIEF, WidgetKind.NEXT_LESSON, WidgetKind.DAILY_SCHEDULE -> OutlinedButton(
                                 onClick = { onNavigateTab(1) },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Уроки", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.WEATHER_MINIMAL -> OutlinedButton(
                                 onClick = { showWeatherDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Город", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.QUICK_LAUNCH -> OutlinedButton(
                                 onClick = { showQuickLaunchDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Прилож.", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.FOCUS_TASK -> OutlinedButton(
                                 onClick = { showFocusTaskDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Изм.", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.ASCII_SHAPE -> OutlinedButton(
                                 onClick = { showAsciiPicker = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Фигура", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.QUICK_COUNTER -> OutlinedButton(
                                 onClick = { showCounterDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Имя", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.TODO_CHECKLIST -> OutlinedButton(
                                 onClick = { showTodoDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Список", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.HABIT_TRACKER -> OutlinedButton(
                                 onClick = { showHabitDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Список", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.COUNTDOWN -> OutlinedButton(
                                 onClick = { showCountdownDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Дата", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.FOCUS_TIMER -> OutlinedButton(
                                 onClick = { showTimerDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Время", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.QUICK_NOTE -> OutlinedButton(
                                 onClick = { showNoteDialog = true },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Заметки", fontSize = 12.sp, maxLines = 1) }
                             WidgetKind.CUSTOM_PYTHON -> OutlinedButton(
                                 onClick = { onNavigateTab(2) },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
                             ) { Text("Код", fontSize = 12.sp, maxLines = 1) }
                             else -> Unit
                         }
@@ -343,7 +511,7 @@ fun WidgetsHomeScreen(
         AlertDialog(
             onDismissRequest = { showFocusTaskDialog = false },
             title = { Text("Главная задача дня") },
-            text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Задача") }, singleLine = true) },
+            text = { OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Задача") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 Button(onClick = {
                     store.saveFocusTask(snapshot.focusTask.copy(title = title.trim(), done = false))
@@ -390,7 +558,7 @@ fun WidgetsHomeScreen(
         AlertDialog(
             onDismissRequest = { showCounterDialog = false },
             title = { Text("Название счётчика") },
-            text = { OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Например: Подтягивания") }, singleLine = true) },
+            text = { OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Например: Подтягивания") }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 Button(onClick = {
                     store.setQuickCounterLabel(label)
@@ -472,13 +640,14 @@ fun WidgetsHomeScreen(
             title = { Text("Обратный отсчёт") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Событие") }, singleLine = true)
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Событие") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         value = dateInput,
                         onValueChange = { dateInput = it },
                         label = { Text("Дата (ГГГГ-ММ-ДД или ДД.ММ.ГГГГ)") },
                         singleLine = true,
-                        isError = parsed == null
+                        isError = parsed == null,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = if (previewDelta != null) CountdownWidgetProvider.formatDaysLabel(previewDelta) else "Неверный формат даты",

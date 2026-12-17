@@ -13,6 +13,7 @@ import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.DicePhase
 import com.mywidgets.app.domain.model.DiceRollState
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
 import com.mywidgets.app.presentation.MainActivity
 import kotlin.math.pow
@@ -108,26 +109,26 @@ class AsciiShapeWidgetProvider : BaseWidgetProvider() {
             val preset = store.getPresetForInstance(id, WidgetKind.ASCII_SHAPE)
             val shape = store.getAsciiShape()
             val dice = store.getDiceRollState()
-            val size = WidgetThemeHelper.sizeModeFor(manager, id)
+            val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
 
             val views = RemoteViews(context.packageName, R.layout.widget_ascii_shape)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
-            if (size.isCompactHeight || size.isTiny) {
-                WidgetThemeHelper.applyResponsivePadding(context, views, size, tinyDp = 4, compactDp = 5, normalDp = 10)
-            }
 
-            WidgetThemeHelper.applyAdaptiveTextSize(
-                views,
-                R.id.tv_ascii_canvas,
-                if (size.isExpandedHeight) 11.5f else 9.5f,
-                if (size.isTiny) 6.0f else 7.2f,
-                size.isTiny || size.isCompactHeight || size.isCompactWidth
-            )
-            views.setViewVisibility(R.id.tv_ascii_title, if (size.isTiny || size.isCompactWidth || size.isCompactHeight) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.tv_ascii_result, if (size.isTiny) View.GONE else View.VISIBLE)
+            // Tighter vertical padding for ASCII art so all 9 lines render crisply
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE ->
+                    WidgetThemeHelper.applyResponsivePadding(context, views, size, horizOverrideDp = 4, vertOverrideDp = 3)
+                WidgetLayoutTier.WIDE_STRIP ->
+                    WidgetThemeHelper.applyResponsivePadding(context, views, size, horizOverrideDp = 8, vertOverrideDp = 4)
+                WidgetLayoutTier.TALL_COLUMN ->
+                    WidgetThemeHelper.applyResponsivePadding(context, views, size, horizOverrideDp = 4, vertOverrideDp = 7)
+                else ->
+                    WidgetThemeHelper.applyResponsivePadding(context, views, size, horizOverrideDp = 10, vertOverrideDp = 8)
+            }
 
             val asciiText: String
             val badgeText: String
+            val isHoldingResult = shape == AsciiShape.DICE && dice.phase == DicePhase.RESULT_HOLD
 
             if (shape == AsciiShape.DICE) {
                 when (dice.phase) {
@@ -141,12 +142,61 @@ class AsciiShapeWidgetProvider : BaseWidgetProvider() {
                     }
                     DicePhase.RESULT_HOLD -> {
                         asciiText = AsciiShapeRenderer.renderDiceFaceOn(dice.targetValue)
-                        badgeText = "Выпало: ${dice.targetValue}"
+                        badgeText = if (size.isTinySquare) "${dice.targetValue}" else "Выпало: ${dice.targetValue}"
                     }
                 }
             } else {
                 asciiText = AsciiShapeRenderer.render(shape, currentAngle)
                 badgeText = "Сменить"
+            }
+
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.tv_ascii_title, View.GONE)
+                    views.setViewVisibility(
+                        R.id.tv_ascii_result,
+                        if (isHoldingResult) View.VISIBLE else View.GONE
+                    )
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_canvas, 5.8f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_result, 8.5f)
+                }
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(R.id.tv_ascii_title, if (size.isWide) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.tv_ascii_result, View.VISIBLE)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_title, 10f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_result, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_canvas, if (size.isWide) 6.8f else 6.2f)
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.tv_ascii_title, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_ascii_result, View.VISIBLE)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_title, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_result, 9f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_canvas, 6.4f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD -> {
+                    views.setViewVisibility(R.id.tv_ascii_title, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_ascii_result, View.VISIBLE)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_title, 10.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_result, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_canvas, 8.5f)
+                }
+
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.tv_ascii_title, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_ascii_result, View.VISIBLE)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_title, 11f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_ascii_result, 10f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_ascii_canvas,
+                        if (size.isLargeCard) 12f else 9.8f
+                    )
+                }
             }
 
             views.setTextViewText(R.id.tv_ascii_title, shape.label)
@@ -155,6 +205,7 @@ class AsciiShapeWidgetProvider : BaseWidgetProvider() {
 
             views.setTextColor(R.id.tv_ascii_title, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_ascii_result, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.tv_ascii_result, palette.accentTextColor)
             views.setTextColor(R.id.tv_ascii_canvas, palette.primaryTextColor)
 
             val actionPi = PendingIntent.getBroadcast(
@@ -170,6 +221,8 @@ class AsciiShapeWidgetProvider : BaseWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            // Attach roll/cycle to root as well so 1x1 taps always fire reliably
+            views.setOnClickPendingIntent(R.id.widget_root, actionPi)
             views.setOnClickPendingIntent(R.id.tv_ascii_canvas, actionPi)
             views.setOnClickPendingIntent(R.id.tv_ascii_result, actionPi)
             views.setOnClickPendingIntent(R.id.tv_ascii_title, openPi)

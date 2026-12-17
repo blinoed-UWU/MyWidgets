@@ -28,6 +28,7 @@
             android:textSize="11sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#9CA3AF" />
 
         <LinearLayout
@@ -51,11 +52,11 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:text="Сделать главное дело дня"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                android:maxLines="2"
+                android:maxLines="4"
                 android:ellipsize="end"
                 android:textColor="#F9FAFB" />
         </LinearLayout>

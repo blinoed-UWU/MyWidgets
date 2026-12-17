@@ -31,7 +31,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Чт, 3 дек"
+                android:text="Чт, 17 дек"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -42,14 +42,16 @@
                 android:id="@+id/tv_day_battery"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/widget_pill_accent"
                 android:paddingLeft="8dp"
                 android:paddingRight="8dp"
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
                 android:text="85%"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold"
+                android:maxLines="1"
                 android:textColor="#818CF8" />
         </LinearLayout>
 
@@ -70,10 +72,22 @@
             android:id="@+id/pb_day_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="8dp"
+            android:layout_height="6dp"
             android:max="100"
             android:progress="64"
             android:progressDrawable="@drawable/widget_progress_bar" />
+
+        <TextView
+            android:id="@+id/tv_day_footer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="85%"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:visibility="gone"
+            android:textColor="#818CF8" />
 
         <TextView
             android:id="@+id/tv_custom_overlay"

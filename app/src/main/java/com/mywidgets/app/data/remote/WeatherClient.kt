@@ -1,5 +1,6 @@
 package com.mywidgets.app.data.remote
 
+import com.mywidgets.app.BuildConfig
 import com.mywidgets.app.domain.model.WeatherSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,7 +67,7 @@ class WeatherClient {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
-                setRequestProperty("User-Agent", "MyWidgets/2.0")
+                setRequestProperty("User-Agent", "MyWidgets/${BuildConfig.VERSION_NAME}")
             }
             try {
                 if (conn.responseCode !in 200..299) {
@@ -110,7 +111,7 @@ class WeatherClient {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
-                setRequestProperty("User-Agent", "MyWidgets/2.0")
+                setRequestProperty("User-Agent", "MyWidgets/${BuildConfig.VERSION_NAME}")
             }
             try {
                 if (conn.responseCode !in 200..299) {

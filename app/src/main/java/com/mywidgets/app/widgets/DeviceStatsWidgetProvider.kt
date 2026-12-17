@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.presentation.MainActivity
 import java.util.Locale
 
@@ -34,12 +35,15 @@ class DeviceStatsWidgetProvider : BaseWidgetProvider() {
         private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int) {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.DEVICE_STATS)
-            val size = WidgetThemeHelper.sizeModeFor(manager, id)
+            val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
 
             val bs = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val lvl = bs?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 100
             val scale = bs?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
             val pct = if (lvl >= 0 && scale > 0) (lvl * 100) / scale else 100
+            val status = bs?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            val bolt = if (isCharging) "⚡ " else ""
 
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val mi = ActivityManager.MemoryInfo()
@@ -52,19 +56,86 @@ class DeviceStatsWidgetProvider : BaseWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_device_stats)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
-            views.setTextViewText(R.id.tv_stats_battery, if (size.isTiny) "$pct%" else "Заряд: $pct%")
-            views.setTextViewText(
-                R.id.tv_stats_mem,
-                if (size.isCompactWidth) {
-                    String.format(Locale.US, "ОЗУ %.1fГ · %.0fГ", freeRamGb, freeDiskGb)
-                } else {
-                    String.format(Locale.US, "ОЗУ: %.1f ГБ · Диск: %.0f ГБ", freeRamGb, freeDiskGb)
+            views.setProgressBar(R.id.pb_stats_battery, 100, pct, false)
+            WidgetThemeHelper.applyProgressBarTint(views, R.id.pb_stats_battery, palette.accentTextColor)
+
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.tv_stats_header, View.GONE)
+                    views.setViewVisibility(R.id.pb_stats_battery, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_stats_mem, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_stats_battery, "$bolt$pct%")
+                    views.setTextViewText(
+                        R.id.tv_stats_mem,
+                        String.format(Locale.US, "%.1fГ ОЗУ", freeRamGb)
+                    )
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_stats_mem, 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_battery, 16f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_mem, 9.5f)
                 }
-            )
-            views.setViewVisibility(R.id.tv_stats_header, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.tv_stats_mem, if (size.isTiny) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_battery, 18f, 14f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_stats_mem, 11f, 9.5f, size.isCompactWidth)
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(R.id.tv_stats_header, View.GONE)
+                    views.setViewVisibility(R.id.pb_stats_battery, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_stats_mem, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_stats_battery, "${bolt}Заряд: $pct%")
+                    views.setTextViewText(
+                        R.id.tv_stats_mem,
+                        if (size.isWide) {
+                            String.format(Locale.US, "ОЗУ: %.1f ГБ · Диск: %.0f ГБ", freeRamGb, freeDiskGb)
+                        } else {
+                            String.format(Locale.US, "ОЗУ %.1fГ · %.0fГ", freeRamGb, freeDiskGb)
+                        }
+                    )
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_stats_mem, 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_battery, if (size.isWide) 15.5f else 14f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_mem, if (size.isWide) 11f else 10f)
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.tv_stats_header, View.VISIBLE)
+                    views.setViewVisibility(R.id.pb_stats_battery, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_stats_mem, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_stats_battery, "$bolt$pct%")
+                    views.setTextViewText(
+                        R.id.tv_stats_mem,
+                        String.format(Locale.US, "ОЗУ %.1fГ\nДиск %.0fГ", freeRamGb, freeDiskGb)
+                    )
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_stats_mem, 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_header, 9.5f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_battery, 19f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_mem, 10f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD,
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.tv_stats_header, View.VISIBLE)
+                    views.setViewVisibility(R.id.pb_stats_battery, View.VISIBLE)
+                    views.setViewVisibility(R.id.tv_stats_mem, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_stats_battery, "${bolt}Заряд: $pct%")
+                    views.setTextViewText(
+                        R.id.tv_stats_mem,
+                        if (size.isCompactCard) {
+                            String.format(Locale.US, "ОЗУ %.1fГ · Диск %.0fГ", freeRamGb, freeDiskGb)
+                        } else {
+                            String.format(Locale.US, "ОЗУ: %.1f ГБ · Диск: %.0f ГБ", freeRamGb, freeDiskGb)
+                        }
+                    )
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_stats_mem, if (size.isCompactCard) 2 else 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_header, 11f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_stats_battery,
+                        when (size.tier) {
+                            WidgetLayoutTier.LARGE_CARD -> 22f
+                            WidgetLayoutTier.STANDARD_CARD -> 19f
+                            else -> 16.5f
+                        }
+                    )
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_stats_mem, 11.5f)
+                }
+            }
 
             views.setTextColor(R.id.tv_stats_header, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_stats_battery, palette.primaryTextColor)

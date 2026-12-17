@@ -13,6 +13,8 @@ import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
+import com.mywidgets.app.presentation.MainActivity
 import java.util.Locale
 
 class FocusTimerWidgetProvider : BaseWidgetProvider() {
@@ -72,10 +74,8 @@ class FocusTimerWidgetProvider : BaseWidgetProvider() {
             }
             ACTION_CYCLE_DURATION -> {
                 val state = store.getFocusTimerState()
-                val presetsMins = listOf(15, 25, 45, 5)
                 val curMins = (state.durationSeconds / 60).coerceAtLeast(1)
-                val nextIdx = (presetsMins.indexOf(curMins) + 1) % presetsMins.size
-                val nextSecs = presetsMins[nextIdx] * 60
+                val nextSecs = nextDurationMinutes(curMins) * 60
                 store.saveFocusTimerState(
                     state.copy(
                         isRunning = false,
@@ -102,6 +102,17 @@ class FocusTimerWidgetProvider : BaseWidgetProvider() {
         private const val ACTION_RESET = "com.mywidgets.app.TIMER_RESET"
         private const val ACTION_CYCLE_DURATION = "com.mywidgets.app.TIMER_DURATION"
         private const val ACTION_COMPLETE = "com.mywidgets.app.TIMER_COMPLETE"
+
+        val DURATION_PRESETS_MINUTES = listOf(5, 15, 25, 45, 60)
+
+        fun nextDurationMinutes(currentMinutes: Int): Int {
+            val idx = DURATION_PRESETS_MINUTES.indexOf(currentMinutes)
+            return if (idx >= 0) {
+                DURATION_PRESETS_MINUTES[(idx + 1) % DURATION_PRESETS_MINUTES.size]
+            } else {
+                25
+            }
+        }
 
         fun completeIfExpired(context: Context) {
             val store = WidgetStore(context)
@@ -175,16 +186,23 @@ class FocusTimerWidgetProvider : BaseWidgetProvider() {
                 cancelCompletionAlarm(context)
             }
 
-            val size = WidgetThemeHelper.sizeModeFor(appWidgetManager, appWidgetId)
-            val views = RemoteViews(context.packageName, R.layout.widget_focus_timer)
+            val size = WidgetThemeHelper.sizeModeFor(context, appWidgetManager, appWidgetId)
+            val layoutRes = if (size.isWideStrip) {
+                R.layout.widget_focus_timer_strip
+            } else {
+                R.layout.widget_focus_timer
+            }
+            val views = RemoteViews(context.packageName, layoutRes)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             val displayRemaining = state.computeRemainingSeconds(now)
             val mins = displayRemaining / 60
             val secs = displayRemaining % 60
+            val progressPct = state.progressPercent(now)
+            val showProgress = (state.isRunning || progressPct > 0) && !size.isTinySquare
+
             views.setTextViewText(R.id.tv_timer_value, String.format(Locale.US, "%02d:%02d", mins, secs))
             views.setTextViewText(R.id.tv_timer_sessions, "Сессий: ${state.completedSessions}")
-            views.setTextViewText(R.id.btn_timer_toggle, if (state.isRunning) "Пауза" else "Старт")
             views.setTextViewText(R.id.btn_timer_duration, "${state.durationSeconds / 60}м")
 
             if (state.isRunning && displayRemaining > 0) {
@@ -199,22 +217,102 @@ class FocusTimerWidgetProvider : BaseWidgetProvider() {
                 views.setChronometer(R.id.ch_timer_value, SystemClock.elapsedRealtime(), null, false)
             }
 
-            views.setViewVisibility(R.id.tv_timer_title, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.tv_timer_sessions, if (size.isTiny || size.isCompactHeight || size.isCompactWidth) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.btn_timer_reset, if (size.isTiny) View.GONE else View.VISIBLE)
-            views.setViewVisibility(R.id.btn_timer_duration, if (size.isTiny || size.isCompactWidth) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.pb_timer_progress, if (showProgress) View.VISIBLE else View.GONE)
+            if (showProgress) {
+                views.setProgressBar(R.id.pb_timer_progress, 100, progressPct, false)
+                WidgetThemeHelper.applyProgressBarTint(views, R.id.pb_timer_progress, palette.accentTextColor)
+            }
 
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.tv_timer_value, 26f, 18f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
-            WidgetThemeHelper.applyAdaptiveTextSize(views, R.id.ch_timer_value, 26f, 18f, size.isTiny || size.isCompactHeight || size.isCompactWidth)
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.tv_timer_title, View.GONE)
+                    views.setViewVisibility(R.id.tv_timer_sessions, View.GONE)
+                    views.setViewVisibility(R.id.btn_timer_reset, View.GONE)
+                    views.setViewVisibility(R.id.btn_timer_duration, View.GONE)
+                    views.setTextViewText(R.id.btn_timer_toggle, if (state.isRunning) "⏸" else "▶")
+                    val hPx = WidgetThemeHelper.dpToPx(context, 10)
+                    val vPx = WidgetThemeHelper.dpToPx(context, 5)
+                    views.setViewPadding(R.id.btn_timer_toggle, hPx, vPx, hPx, vPx)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_timer_value, 17f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.ch_timer_value, 17f)
+                }
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(R.id.tv_timer_title, View.GONE)
+                    views.setViewVisibility(R.id.tv_timer_sessions, if (size.isWide) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.btn_timer_reset, View.VISIBLE)
+                    views.setViewVisibility(R.id.btn_timer_duration, if (size.isWide) View.VISIBLE else View.GONE)
+                    views.setTextViewText(R.id.btn_timer_toggle, if (state.isRunning) "Пауза" else "Старт")
+                    views.setTextViewText(R.id.btn_timer_reset, if (size.isWide) "Сброс" else "↺")
+                    val tSp = if (size.isWide) 22f else 18f
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_timer_value, tSp)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.ch_timer_value, tSp)
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.tv_timer_title, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.tv_timer_title,
+                        "${state.durationSeconds / 60}м · ${state.completedSessions}"
+                    )
+                    views.setViewVisibility(R.id.tv_timer_sessions, View.GONE)
+                    views.setViewVisibility(R.id.btn_timer_reset, View.VISIBLE)
+                    views.setViewVisibility(R.id.btn_timer_duration, View.GONE)
+                    views.setTextViewText(R.id.btn_timer_toggle, if (state.isRunning) "⏸" else "▶")
+                    views.setTextViewText(R.id.btn_timer_reset, "↺")
+                    val hPx = WidgetThemeHelper.dpToPx(context, 6)
+                    val vPx = WidgetThemeHelper.dpToPx(context, 5)
+                    views.setViewPadding(R.id.btn_timer_toggle, hPx, vPx, hPx, vPx)
+                    views.setViewPadding(R.id.btn_timer_reset, hPx, vPx, hPx, vPx)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_timer_title, 10f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_timer_value, 19f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.ch_timer_value, 19f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD,
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.tv_timer_title, View.VISIBLE)
+                    views.setTextViewText(R.id.tv_timer_title, "Фокус-таймер")
+                    views.setViewVisibility(R.id.tv_timer_sessions, if (size.isCompactCard) View.GONE else View.VISIBLE)
+                    views.setViewVisibility(R.id.btn_timer_reset, View.VISIBLE)
+                    views.setViewVisibility(R.id.btn_timer_duration, View.VISIBLE)
+                    views.setTextViewText(R.id.btn_timer_toggle, if (state.isRunning) "Пауза" else "Старт")
+                    views.setTextViewText(R.id.btn_timer_reset, if (size.isCompactCard) "↺" else "Сброс")
+                    val toggleHPx = WidgetThemeHelper.dpToPx(context, 11)
+                    val resetHPx = WidgetThemeHelper.dpToPx(context, 8)
+                    val vPx = WidgetThemeHelper.dpToPx(context, 6)
+                    views.setViewPadding(R.id.btn_timer_toggle, toggleHPx, vPx, toggleHPx, vPx)
+                    views.setViewPadding(R.id.btn_timer_reset, resetHPx, vPx, resetHPx, vPx)
+                    val tSp = when (size.tier) {
+                        WidgetLayoutTier.LARGE_CARD -> 30f
+                        WidgetLayoutTier.STANDARD_CARD -> 26f
+                        else -> 21f
+                    }
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_timer_value, tSp)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.ch_timer_value, tSp)
+                }
+            }
 
             views.setTextColor(R.id.tv_timer_title, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_timer_sessions, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_timer_value, palette.primaryTextColor)
             views.setTextColor(R.id.ch_timer_value, palette.primaryTextColor)
             views.setTextColor(R.id.btn_timer_toggle, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.btn_timer_toggle, palette.accentTextColor)
             views.setTextColor(R.id.btn_timer_reset, palette.secondaryTextColor)
             views.setTextColor(R.id.btn_timer_duration, palette.accentTextColor)
 
+            views.setOnClickPendingIntent(
+                R.id.widget_root,
+                PendingIntent.getActivity(
+                    context, 205,
+                    Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             views.setOnClickPendingIntent(
                 R.id.btn_timer_toggle,
                 PendingIntent.getBroadcast(

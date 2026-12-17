@@ -1,5 +1,7 @@
 package com.mywidgets.app.presentation.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -10,16 +12,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,123 +47,630 @@ import com.mywidgets.app.widgets.CountdownWidgetProvider
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val CardShape = RoundedCornerShape(18.dp)
+enum class WidgetPreviewSize(val id: String, val label: String, val hint: String) {
+    AUTO("auto", "Авто", "Карточка"),
+    SIZE_1X1("1x1", "1×1", "Плитка 1×1"),
+    SIZE_4X1("4x1", "4×1", "Полоса 4×1"),
+    SIZE_1X2("1x2", "1×2", "Колонка 1×2"),
+    SIZE_2X2("2x2", "2×2", "Квадрат 2×2"),
+    SIZE_4X2("4x2", "4×2", "Карточка 4×2")
+}
+
+private val EXPLICIT_PREVIEW_SIZES = listOf(
+    WidgetPreviewSize.SIZE_1X1,
+    WidgetPreviewSize.SIZE_4X1,
+    WidgetPreviewSize.SIZE_1X2,
+    WidgetPreviewSize.SIZE_2X2,
+    WidgetPreviewSize.SIZE_4X2
+)
+
+private val ALL_PREVIEW_SIZES = WidgetPreviewSize.entries
+
+private val CardShape = RoundedCornerShape(20.dp)
+private val TrayShape = RoundedCornerShape(18.dp)
 private val PillShape = RoundedCornerShape(10.dp)
-private val ProgressShape = RoundedCornerShape(4.dp)
-private val BlurLightBrush = Brush.linearGradient(listOf(Color(0xAAFFFFFF), Color(0x77DDE5F5)))
-private val BlurDarkBrush = Brush.linearGradient(listOf(Color(0xAA181C28), Color(0x88242C42)))
+private val MicroPillShape = RoundedCornerShape(7.dp)
+private val ProgressShape = RoundedCornerShape(999.dp)
+
+private val BlurLightBrush = Brush.linearGradient(listOf(Color(0xC8FFFFFF), Color(0x90DCE5F8)))
+private val BlurDarkBrush = Brush.linearGradient(listOf(Color(0xC8181C28), Color(0x98252E46)))
+
 private val LightBgModifier = Modifier
     .background(Color.White, CardShape)
-    .border(1.dp, Color(0x18000000), CardShape)
+    .border(1.dp, Color(0x1C000000), CardShape)
+
+// Aligned with res/drawable/widget_bg_dark.xml (#16161A)
 private val DarkBgModifier = Modifier
-    .background(Color(0xFF101218), CardShape)
+    .background(Color(0xFF16161A), CardShape)
     .border(1.dp, Color(0x28FFFFFF), CardShape)
+
 private val BlurLightBgModifier = Modifier
     .background(BlurLightBrush, CardShape)
-    .border(1.dp, Color(0xAAFFFFFF), CardShape)
+    .border(1.dp, Color(0xBBFFFFFF), CardShape)
+
 private val BlurDarkBgModifier = Modifier
     .background(BlurDarkBrush, CardShape)
-    .border(1.dp, Color(0x44FFFFFF), CardShape)
+    .border(1.dp, Color(0x40FFFFFF), CardShape)
+
+private val PhotoScrimDark = Color(0x66000000)
+private val PhotoScrimLight = Color(0x52FFFFFF)
+private val CustomLightBorder = Color(0x26000000)
+private val CustomDarkBorder = Color(0x33FFFFFF)
 
 @Composable
-fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
+fun WidgetSizePreviewSelector(
+    selected: WidgetPreviewSize,
+    onSelect: (WidgetPreviewSize) -> Unit,
+    includeAuto: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val sizes = if (includeAuto) ALL_PREVIEW_SIZES else EXPLICIT_PREVIEW_SIZES
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        items(sizes, key = { it.id }) { size ->
+            FilterChip(
+                selected = selected == size,
+                onClick = { onSelect(size) },
+                label = {
+                    Text(
+                        text = size.label,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected == size) FontWeight.SemiBold else FontWeight.Normal,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun WidgetThemePreviewCard(
+    preset: WidgetPreset,
+    snapshot: DashboardSnapshot,
+    previewSize: WidgetPreviewSize = WidgetPreviewSize.AUTO
+) {
+    val colors = MaterialTheme.colorScheme
+    if (previewSize == WidgetPreviewSize.AUTO) {
+        WidgetSurfaceTile(
+            preset = preset,
+            snapshot = snapshot,
+            previewSize = WidgetPreviewSize.AUTO,
+            modifier = Modifier.fillMaxWidth()
+        )
+        return
+    }
+
+    // Visual preview stage that faithfully showcases 1x1 / 4x1 / 1x2 / 2x2 / 4x2 proportions
+    Surface(
+        shape = TrayShape,
+        color = colors.surfaceVariant.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = previewSize.hint,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurfaceVariant
+                )
+                Text(
+                    text = when (previewSize) {
+                        WidgetPreviewSize.SIZE_1X1 -> "компактный"
+                        WidgetPreviewSize.SIZE_4X1 -> "1 строка · все данные"
+                        WidgetPreviewSize.SIZE_1X2 -> "1 колонка · стек"
+                        WidgetPreviewSize.SIZE_2X2 -> "квадрат"
+                        WidgetPreviewSize.SIZE_4X2 -> "полный вид"
+                        WidgetPreviewSize.AUTO -> ""
+                    },
+                    fontSize = 10.sp,
+                    color = colors.primary
+                )
+            }
+
+            val tileModifier = when (previewSize) {
+                WidgetPreviewSize.SIZE_1X1 -> Modifier.width(108.dp).heightIn(min = 104.dp)
+                WidgetPreviewSize.SIZE_4X1 -> Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                WidgetPreviewSize.SIZE_1X2 -> Modifier.width(116.dp).heightIn(min = 166.dp)
+                WidgetPreviewSize.SIZE_2X2 -> Modifier.width(178.dp).heightIn(min = 148.dp)
+                WidgetPreviewSize.SIZE_4X2 -> Modifier.fillMaxWidth().heightIn(min = 144.dp)
+                WidgetPreviewSize.AUTO -> Modifier.fillMaxWidth()
+            }
+
+            WidgetSurfaceTile(
+                preset = preset,
+                snapshot = snapshot,
+                previewSize = previewSize,
+                modifier = tileModifier
+            )
+        }
+    }
+}
+
+@Composable
+private fun WidgetSurfaceTile(
+    preset: WidgetPreset,
+    snapshot: DashboardSnapshot,
+    previewSize: WidgetPreviewSize,
+    modifier: Modifier
+) {
     val systemDark = isSystemInDarkTheme()
     val resolvedTheme = when (preset.baseTheme) {
         WidgetTheme.AUTO -> if (systemDark) WidgetTheme.DARK else WidgetTheme.LIGHT
         else -> preset.baseTheme
     }
-    val useDarkPalette = resolvedTheme == WidgetTheme.DARK || (resolvedTheme == WidgetTheme.BLUR && systemDark)
+    val customBg = remember(preset.bgColorHex) { parseComposeColor(preset.bgColorHex) }
+    val photoBitmap = rememberPresetImageBitmap(preset.imagePath)
 
-    val customBg = parseComposeColor(preset.bgColorHex)
+    val useDarkPalette = when {
+        customBg != null -> customBg.luminance() < 0.5f
+        resolvedTheme == WidgetTheme.DARK -> true
+        resolvedTheme == WidgetTheme.BLUR && systemDark -> true
+        else -> false
+    }
+
+    val adaptiveBorderColor = when {
+        photoBitmap != null -> if (useDarkPalette) CustomDarkBorder else CustomLightBorder
+        customBg != null -> if (customBg.luminance() > 0.5f) CustomLightBorder else CustomDarkBorder
+        else -> null
+    }
+
     val bgModifier = when {
+        photoBitmap != null -> Modifier.border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, CardShape)
         customBg != null -> Modifier
             .background(customBg, CardShape)
-            .border(1.dp, Color(0x33FFFFFF), CardShape)
+            .border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, CardShape)
         resolvedTheme == WidgetTheme.LIGHT -> LightBgModifier
         resolvedTheme == WidgetTheme.DARK -> DarkBgModifier
         systemDark -> BlurDarkBgModifier
         else -> BlurLightBgModifier
     }
 
-    val primaryColor = parseComposeColor(preset.primaryTextColorHex)
-        ?: if (useDarkPalette) Color(0xFFF9FAFB) else Color(0xFF111827)
-    val secondaryColor = parseComposeColor(preset.secondaryTextColorHex)
-        ?: if (useDarkPalette) Color(0xFF9CA3AF) else Color(0xFF4B5563)
-    val accentColor = parseComposeColor(preset.accentColorHex)
-        ?: if (useDarkPalette) Color(0xFF818CF8) else Color(0xFF4338CA)
+    val primaryColor = remember(preset.primaryTextColorHex, useDarkPalette) {
+        parseComposeColor(preset.primaryTextColorHex)
+            ?: if (useDarkPalette) Color(0xFFF9FAFB) else Color(0xFF111827)
+    }
+    val secondaryColor = remember(preset.secondaryTextColorHex, useDarkPalette) {
+        parseComposeColor(preset.secondaryTextColorHex)
+            ?: if (useDarkPalette) Color(0xFF9CA3AF) else Color(0xFF4B5563)
+    }
+    val accentColor = remember(preset.accentColorHex, useDarkPalette) {
+        parseComposeColor(preset.accentColorHex)
+            ?: if (useDarkPalette) Color(0xFF818CF8) else Color(0xFF3B5BDB)
+    }
+
+    val padH = when (previewSize) {
+        WidgetPreviewSize.SIZE_1X1, WidgetPreviewSize.SIZE_1X2 -> 9.dp
+        WidgetPreviewSize.SIZE_4X1 -> 12.dp
+        else -> 14.dp
+    }
+    val padV = when (previewSize) {
+        WidgetPreviewSize.SIZE_1X1, WidgetPreviewSize.SIZE_4X1 -> 8.dp
+        else -> 12.dp
+    }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(CardShape)
             .then(bgModifier)
-            .padding(14.dp)
     ) {
-        Column {
-            when (preset.kind) {
-                WidgetKind.NEXT_LESSON -> {
-                    val summary = snapshot.nextLesson
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(if (summary.isCurrent) "Сейчас идёт" else "Следующий урок", fontSize = 11.sp, color = secondaryColor)
-                        Text("Осталось: ${summary.remainingCount}", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.height(4.dp))
+        if (photoBitmap != null) {
+            Image(
+                bitmap = photoBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            val scrim = customBg?.copy(alpha = 0.45f)
+                ?: if (useDarkPalette) PhotoScrimDark else PhotoScrimLight
+            Box(modifier = Modifier.matchParentSize().background(scrim))
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = padH, vertical = padV),
+            verticalArrangement = Arrangement.spacedBy(if (previewSize == WidgetPreviewSize.SIZE_4X1) 3.dp else 4.dp)
+        ) {
+            WidgetPreviewBody(
+                kind = preset.kind,
+                snapshot = snapshot,
+                previewSize = previewSize,
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor,
+                accentColor = accentColor
+            )
+
+            val showCustomOverlay = preset.customText.isNotBlank() &&
+                previewSize != WidgetPreviewSize.SIZE_1X1 &&
+                previewSize != WidgetPreviewSize.SIZE_4X1 &&
+                previewSize != WidgetPreviewSize.SIZE_1X2
+            if (showCustomOverlay) {
+                Text(
+                    text = preset.customText,
+                    fontSize = 10.sp,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentPill(
+    text: String,
+    accentColor: Color,
+    compact: Boolean = false
+) {
+    Box(
+        modifier = Modifier
+            .clip(if (compact) MicroPillShape else PillShape)
+            .background(accentColor.copy(alpha = 0.16f))
+            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 1.dp else 2.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = if (compact) 9.sp else 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = accentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+        )
+    }
+}
+
+@Composable
+private fun WidgetPreviewBody(
+    kind: WidgetKind,
+    snapshot: DashboardSnapshot,
+    previewSize: WidgetPreviewSize,
+    primaryColor: Color,
+    secondaryColor: Color,
+    accentColor: Color
+) {
+    val is1x1 = previewSize == WidgetPreviewSize.SIZE_1X1
+    val is4x1 = previewSize == WidgetPreviewSize.SIZE_4X1
+    val is1x2 = previewSize == WidgetPreviewSize.SIZE_1X2
+    val is2x2 = previewSize == WidgetPreviewSize.SIZE_2X2
+    val tnum = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
+
+    when (kind) {
+        WidgetKind.SMART_BRIEF -> {
+            val summary = snapshot.nextLesson
+            val lesson = summary.currentOrNext
+            val w = snapshot.weather
+            val (sym, _) = WeatherCodeMapper.describe(w.weatherCode)
+            val hasWeather = w.updatedAtEpochMs > 0L
+            val weatherPill = if (hasWeather) "${WeatherCodeMapper.formatTemperature(w.temperatureC)} $sym" else sym
+            val weatherMicro = if (hasWeather) WeatherCodeMapper.formatTemperature(w.temperatureC) else sym
+            val roomShort = lesson?.room?.takeIf { it.isNotBlank() }
+            val metaText = if (snapshot.openTodosCount > 0) "${snapshot.openTodosCount} зад. · ${snapshot.batteryPct}%" else "✓ · ${snapshot.batteryPct}%"
+
+            when {
+                is1x1 -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(summary.currentOrNext?.subject ?: "Нет уроков", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        val r = summary.currentOrNext?.room.orEmpty()
-                        if (r.isNotBlank()) Text("каб. $r", fontSize = 11.sp, color = secondaryColor)
+                        Text(snapshot.briefDateShort, fontSize = 9.sp, color = secondaryColor, maxLines = 1)
+                        AccentPill(weatherMicro, accentColor, compact = true)
                     }
-                    Text("${summary.currentOrNext?.let { "${it.startTime} – ${it.endTime}" } ?: "--:--"} · ${summary.statusText}", fontSize = 12.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    summary.followingLesson?.let { next ->
-                        Text("Далее: ${next.subject} (${next.startTime})", fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(lesson?.subject ?: "Свободно", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (lesson != null) "${lesson.startTime} · ${summary.shortStatusText}" else metaText,
+                        fontSize = 9.sp,
+                        color = secondaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tnum
+                    )
+                }
+                is4x1 -> {
+                    val topLine = if (lesson != null) {
+                        val r = if (roomShort != null) " ($roomShort)" else ""
+                        "${snapshot.briefDateFull} · ${lesson.subject}$r"
+                    } else {
+                        "${snapshot.briefDateFull} · Свободный день"
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(topLine, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        AccentPill(weatherPill, accentColor, compact = true)
+                    }
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (lesson != null) "${lesson.startTime}–${lesson.endTime} · ${summary.statusText}" else summary.statusText,
+                            fontSize = 11.sp,
+                            color = secondaryColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = tnum,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(metaText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentColor, style = tnum)
                     }
                 }
-                WidgetKind.DAILY_SCHEDULE -> {
-                    val sched = snapshot.daySchedule
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(sched.dayLabel, fontSize = 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
-                        Text("${sched.lessons.size} ур.", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                is1x2 -> {
+                    Text("${snapshot.briefDateShort} · $weatherMicro", fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(lesson?.subject ?: "Свободно", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    if (sched.lessons.isEmpty()) {
-                        Text("Уроков нет", fontSize = 12.sp, color = secondaryColor)
+                    if (lesson != null) {
+                        val roomPart = if (roomShort != null) " · каб. $roomShort" else ""
+                        Text("${lesson.startTime}–${lesson.endTime}\n${summary.shortStatusText}$roomPart", fontSize = 10.sp, lineHeight = 13.sp, color = secondaryColor, style = tnum)
+                    }
+                    Text(metaText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentColor, style = tnum)
+                }
+                else -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(snapshot.briefDateFull, fontSize = 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                        AccentPill(weatherPill, accentColor, compact = is2x2)
+                    }
+                    val titleStr = if (lesson != null) {
+                        if (roomShort != null && !is2x2) "${lesson.subject} · каб. $roomShort" else lesson.subject
                     } else {
-                        sched.lessons.take(3).forEach { l ->
-                            val isActive = l.id == sched.activeLessonId
-                            val roomStr = if (l.room.isNotBlank()) " · ${l.room}" else ""
-                            Text(
-                                "${if (isActive) "▸ " else "  "}${l.startTime} ${l.subject}$roomStr",
-                                fontSize = 12.sp,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isActive) accentColor else primaryColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        "Свободный день"
+                    }
+                    Text(titleStr, fontSize = if (is2x2) 15.sp else 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        val secStr = if (lesson != null) {
+                            if (is2x2) "${lesson.startTime} · ${summary.shortStatusText}${if (roomShort != null) " · $roomShort" else ""}"
+                            else "${lesson.startTime}–${lesson.endTime} · ${summary.statusText}"
+                        } else {
+                            summary.statusText
+                        }
+                        Text(secStr, fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum, modifier = Modifier.weight(1f))
+                        if (!is2x2) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(metaText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentColor, style = tnum)
                         }
                     }
+                    if (is2x2) {
+                        Text(metaText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = accentColor, style = tnum)
+                    }
                 }
-                WidgetKind.WEATHER_MINIMAL -> {
-                    val w = snapshot.weather
-                    val (sym, cond) = WeatherCodeMapper.describe(w.weatherCode)
+            }
+        }
+
+        WidgetKind.NEXT_LESSON -> {
+            val summary = snapshot.nextLesson
+            val subject = summary.currentOrNext?.subject ?: "Нет уроков"
+            val room = summary.currentOrNext?.room.orEmpty()
+            val timeRange = summary.currentOrNext?.let { "${it.startTime}–${it.endTime}" } ?: "--:--"
+            val shortTime = summary.currentOrNext?.startTime ?: "--:--"
+
+            when {
+                is1x1 -> {
+                    AccentPill("${summary.remainingCount} ур.", accentColor, compact = true)
+                    Text(subject, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (room.isNotBlank()) "$shortTime · ${summary.shortStatusText} · $room" else "$shortTime · ${summary.shortStatusText}",
+                        fontSize = 10.sp,
+                        color = secondaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tnum
+                    )
+                }
+                is4x1 -> {
+                    // Wide 1-row strip: preserves Subject + Room + Remaining pill on Row 1, Time + Countdown Status on Row 2
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            subject,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (room.isNotBlank()) {
+                            Text("каб. $room", fontSize = 11.sp, color = secondaryColor, maxLines = 1)
+                        }
+                        AccentPill("${summary.remainingCount} ур.", accentColor, compact = true)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("$timeRange · ${summary.statusText}", fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum, modifier = Modifier.weight(1f))
+                    }
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress.coerceIn(0f, 1f) },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                }
+                is1x2 -> {
+                    // Tall 1-col column: stacks Badge -> Subject -> Room -> Time -> Status -> Progress
+                    AccentPill("${summary.remainingCount} ур.", accentColor, compact = true)
+                    Text(subject, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (room.isNotBlank()) {
+                        Text("каб. $room", fontSize = 10.sp, color = accentColor, fontWeight = FontWeight.Medium)
+                    }
+                    Text(timeRange, fontSize = 11.sp, color = secondaryColor, maxLines = 1, style = tnum)
+                    Text(summary.statusText, fontSize = 10.sp, color = secondaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress.coerceIn(0f, 1f) },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                }
+                else -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (summary.isCurrent) "Сейчас идёт" else "Следующий урок", fontSize = 11.sp, color = secondaryColor)
+                        AccentPill("Ост: ${summary.remainingCount}", accentColor, compact = is2x2)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(subject, fontSize = if (is2x2) 15.sp else 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (room.isNotBlank()) {
+                            Spacer(Modifier.width(6.dp))
+                            Text("каб. $room", fontSize = 11.sp, color = secondaryColor)
+                        }
+                    }
+                    Text("$timeRange · ${summary.statusText}", fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum)
+                    if (summary.isCurrent) {
+                        LinearProgressIndicator(
+                            progress = { snapshot.activeLessonProgress.coerceIn(0f, 1f) },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                    summary.followingLesson?.let { next ->
+                        Text("Далее: ${next.subject} (${next.startTime})", fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum)
+                    }
+                }
+            }
+        }
+
+        WidgetKind.DAILY_SCHEDULE -> {
+            val sched = snapshot.daySchedule
+            val maxRows = when {
+                is1x1 || is4x1 -> 2
+                is1x2 || is2x2 -> 3
+                else -> 4
+            }
+            if (!is1x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(sched.dayLabel, fontSize = if (is1x2) 10.sp else 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    AccentPill("${sched.lessons.size} ур.", accentColor, compact = true)
+                }
+            }
+            if (sched.lessons.isEmpty()) {
+                Text("Уроков нет", fontSize = 11.sp, color = secondaryColor)
+            } else {
+                sched.lessons.take(maxRows).forEach { l ->
+                    val isActive = l.id == sched.activeLessonId
+                    val roomStr = if (!is1x1 && !is1x2 && l.room.isNotBlank()) " · ${l.room}" else ""
+                    val prefix = if (isActive) "▸ " else ""
+                    val line = if (is1x1 || is1x2) "$prefix${l.startTime} ${l.subject}" else "$prefix${l.startTime} ${l.subject}$roomStr"
+                    Text(
+                        text = line,
+                        fontSize = if (is1x1 || is1x2) 10.sp else 12.sp,
+                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isActive) accentColor else primaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tnum
+                    )
+                }
+            }
+        }
+
+        WidgetKind.WEATHER_MINIMAL -> {
+            val w = snapshot.weather
+            val (sym, cond) = WeatherCodeMapper.describe(w.weatherCode)
+            val tempStr = if (w.updatedAtEpochMs > 0L) "${WeatherCodeMapper.formatTemperature(w.temperatureC)} $sym" else "—° $sym"
+            val detailStr = if (w.updatedAtEpochMs > 0L) {
+                "$cond · Ощущ. ${WeatherCodeMapper.formatTemperature(w.feelsLikeC)} · ${w.windSpeedMs.roundToInt()} м/с"
+            } else {
+                "Нажмите «Город» для обновления"
+            }
+
+            when {
+                is1x1 -> {
+                    Text(w.city, fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tempStr, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text(cond, fontSize = 10.sp, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("${w.city}  $tempStr", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                        Text("↻", fontSize = 13.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                    }
+                    Text(detailStr, fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                is1x2 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(w.city, fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text("↻", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                    }
+                    Text(tempStr, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text(detailStr, fontSize = 10.sp, color = secondaryColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                else -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(w.city, fontSize = 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
                         Text("↻", fontSize = 12.sp, color = accentColor, fontWeight = FontWeight.Bold)
                     }
-                    val tempStr = if (w.updatedAtEpochMs > 0L) "${WeatherCodeMapper.formatTemperature(w.temperatureC)} $sym" else "—° $sym"
-                    Text(tempStr, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    val detailStr = if (w.updatedAtEpochMs > 0L) {
-                        "$cond · Ощущ. ${WeatherCodeMapper.formatTemperature(w.feelsLikeC)} · ${w.windSpeedMs.roundToInt()} м/с"
-                    } else {
-                        "Нажмите «Город» для обновления"
-                    }
+                    Text(tempStr, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
                     Text(detailStr, fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                WidgetKind.MONTH_DOT_MATRIX -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            }
+        }
+
+        WidgetKind.MONTH_DOT_MATRIX -> {
+            when {
+                is1x1 -> {
+                    Text(snapshot.monthShortTitle, fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(snapshot.monthMicroMatrix, fontFamily = FontFamily.Monospace, fontSize = 10.sp, lineHeight = 12.sp, color = primaryColor)
+                    Text("ост. ${snapshot.monthDaysLeft} дн.", fontSize = 10.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(snapshot.monthTitle, fontSize = 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
-                        Text("ост. ${snapshot.monthDaysLeft} дн.", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                        AccentPill("ост. ${snapshot.monthDaysLeft} дн.", accentColor, compact = true)
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Text(snapshot.monthCompactMatrix, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = primaryColor, maxLines = 1)
+                }
+                is1x2 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(snapshot.monthShortTitle, fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                        Text("${snapshot.monthDaysLeft}д", fontSize = 10.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                    }
+                    Text(snapshot.monthNarrowMatrix, fontFamily = FontFamily.Monospace, fontSize = 9.sp, lineHeight = 11.sp, color = primaryColor)
+                }
+                else -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(snapshot.monthTitle, fontSize = 11.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text("ост. ${snapshot.monthDaysLeft} дн.", fontSize = 10.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                    }
                     Text(
                         snapshot.monthMatrix,
                         fontFamily = FontFamily.Monospace,
@@ -160,17 +679,53 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                         color = primaryColor
                     )
                 }
-                WidgetKind.QUICK_LAUNCH -> {
-                    Text("Быстрый запуск", fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
+            }
+        }
+
+        WidgetKind.QUICK_LAUNCH -> {
+            val apps = snapshot.quickLaunchShortcuts
+            when {
+                is1x1 -> {
+                    val first = apps.firstOrNull()?.label ?: "MyWidgets"
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(PillShape)
+                            .background(accentColor.copy(alpha = 0.16f))
+                            .padding(horizontal = 6.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(first, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                is1x2 -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                        apps.take(4).forEach { s ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(PillShape)
+                                    .background(accentColor.copy(alpha = 0.16f))
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(s.label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    if (!is4x1) {
+                        Text("Быстрый запуск", fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        snapshot.quickLaunchShortcuts.take(4).forEach { s ->
+                        apps.take(if (is2x2) 2 else 4).forEach { s ->
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(PillShape)
                                     .background(accentColor.copy(alpha = 0.16f))
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    .padding(horizontal = 6.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(s.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -178,119 +733,341 @@ fun WidgetThemePreviewCard(preset: WidgetPreset, snapshot: DashboardSnapshot) {
                         }
                     }
                 }
-                WidgetKind.FOCUS_TASK -> {
-                    Text("Главная задача", fontSize = 11.sp, color = secondaryColor)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${if (snapshot.focusTask.done) "●" else "○"}  ${snapshot.focusTask.title}",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (snapshot.focusTask.done) secondaryColor else primaryColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            }
+        }
+
+        WidgetKind.FOCUS_TASK -> {
+            if (!is1x1 && !is4x1) {
+                Text("Главная задача", fontSize = 11.sp, color = secondaryColor)
+            }
+            Text(
+                text = "${if (snapshot.focusTask.done) "●" else "○"}  ${snapshot.focusTask.title}",
+                fontSize = when {
+                    is1x1 -> 12.sp
+                    is1x2 -> 13.sp
+                    else -> 15.sp
+                },
+                fontWeight = FontWeight.Bold,
+                color = if (snapshot.focusTask.done) secondaryColor else primaryColor,
+                maxLines = if (is1x2) 4 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        WidgetKind.ASCII_SHAPE -> {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (!is1x1) {
+                    Text(snapshot.asciiShape.label, fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
-                WidgetKind.ASCII_SHAPE -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(snapshot.asciiShape.label, fontSize = 11.sp, color = secondaryColor)
-                        Text(if (snapshot.asciiShape == AsciiShape.DICE) "Бросить" else "3D", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                AccentPill(if (snapshot.asciiShape == AsciiShape.DICE) "Бросить" else "3D", accentColor, compact = true)
+            }
+            Text(
+                snapshot.previewAscii,
+                fontFamily = FontFamily.Monospace,
+                fontSize = if (is1x1 || is4x1 || is1x2) 7.sp else 9.sp,
+                lineHeight = if (is1x1 || is4x1 || is1x2) 8.sp else 10.sp,
+                maxLines = if (is4x1) 4 else 7,
+                color = primaryColor
+            )
+        }
+
+        WidgetKind.CLOCK -> {
+            when {
+                is1x1 -> {
+                    Text(snapshot.clockTime, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text(snapshot.clockDate, fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                        Text(snapshot.clockTime, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                        Text(snapshot.clockDate, fontSize = 12.sp, color = secondaryColor, maxLines = 1)
                     }
-                    Spacer(Modifier.height(4.dp))
+                }
+                else -> {
+                    Text(snapshot.clockTime, fontSize = if (is1x2) 22.sp else 28.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text(snapshot.clockDate, fontSize = 12.sp, color = secondaryColor, maxLines = if (is1x2) 2 else 1)
+                }
+            }
+        }
+
+        WidgetKind.WEEK_STRIP -> {
+            when {
+                is1x1 -> {
+                    Text(snapshot.weekTitle, fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(snapshot.clockDate, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 2)
+                }
+                is1x2 -> {
+                    Text(snapshot.weekTitle, fontSize = 10.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        snapshot.previewAscii,
+                        snapshot.weekStripVertical,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        lineHeight = 10.sp,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.Bold,
                         color = primaryColor
                     )
                 }
-                WidgetKind.CLOCK -> {
-                    Text(snapshot.clockTime, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    Text(snapshot.clockDate, fontSize = 12.sp, color = secondaryColor)
-                }
-                WidgetKind.WEEK_STRIP -> {
-                    Text(snapshot.weekTitle, fontSize = 11.sp, color = secondaryColor)
-                    Spacer(Modifier.height(4.dp))
-                    Text(snapshot.weekStrip, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                WidgetKind.YEAR_PROGRESS -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(snapshot.yearLabel, fontSize = 11.sp, color = secondaryColor)
-                        Text("Мес: ${snapshot.monthProgressPct}%", fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
+                else -> {
+                    if (!is4x1) {
+                        Text(snapshot.weekTitle, fontSize = 11.sp, color = secondaryColor)
                     }
-                    Text("Год: ${(snapshot.yearProgressPct * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { snapshot.yearProgressPct }, color = accentColor, modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape))
+                    Text(
+                        snapshot.weekStrip,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = if (is2x2) 10.sp else 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                WidgetKind.DEVICE_STATS -> {
+            }
+        }
+
+        WidgetKind.YEAR_PROGRESS -> {
+            val yearPct = (snapshot.yearProgressPct * 100).toInt()
+            if (is4x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${snapshot.yearLabel} · Год $yearPct%", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    AccentPill("Мес: ${snapshot.monthProgressPct}%", accentColor, compact = true)
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(snapshot.yearLabel, fontSize = 11.sp, color = secondaryColor, style = tnum)
+                    if (!is1x1) Text("Мес: ${snapshot.monthProgressPct}%", fontSize = 10.sp, color = accentColor, fontWeight = FontWeight.Bold, style = tnum)
+                }
+                Text(if (is1x1) "$yearPct%" else "Год: $yearPct%", fontSize = if (is1x1) 20.sp else 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+            }
+            LinearProgressIndicator(
+                progress = { snapshot.yearProgressPct },
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape)
+            )
+        }
+
+        WidgetKind.DEVICE_STATS -> {
+            when {
+                is1x1 -> {
+                    Text("Заряд", fontSize = 10.sp, color = secondaryColor)
+                    Text("${snapshot.batteryPct}%", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text("${snapshot.freeRamGb}Г ОЗУ", fontSize = 10.sp, color = accentColor, style = tnum)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Заряд: ${snapshot.batteryPct}%", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                        AccentPill("ОЗУ ${snapshot.freeRamGb}Г", accentColor, compact = true)
+                    }
+                    Text("Свободно на диске: ${snapshot.freeDiskGb} ГБ", fontSize = 11.sp, color = secondaryColor, style = tnum)
+                }
+                is1x2 -> {
+                    Text("Устройство", fontSize = 10.sp, color = secondaryColor)
+                    Text("${snapshot.batteryPct}%", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text("ОЗУ: ${snapshot.freeRamGb} ГБ\nДиск: ${snapshot.freeDiskGb} ГБ", fontSize = 10.sp, lineHeight = 14.sp, color = accentColor, style = tnum)
+                }
+                else -> {
                     Text("Устройство", fontSize = 11.sp, color = secondaryColor)
-                    Text("Заряд: ${snapshot.batteryPct}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    Text("ОЗУ: ${snapshot.freeRamGb} ГБ · Диск: ${snapshot.freeDiskGb} ГБ", fontSize = 11.sp, color = accentColor)
+                    Text("Заряд: ${snapshot.batteryPct}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text("ОЗУ: ${snapshot.freeRamGb} ГБ · Диск: ${snapshot.freeDiskGb} ГБ", fontSize = 11.sp, color = accentColor, style = tnum)
                 }
-                WidgetKind.TODO_CHECKLIST -> {
-                    Text("Чеклист дня", fontSize = 11.sp, color = secondaryColor)
-                    if (snapshot.todos.isEmpty()) {
-                        Text("Список пуст", fontSize = 12.sp, color = secondaryColor)
-                    } else {
-                        snapshot.todos.forEach { t ->
-                            Text("${if (t.done) "☑" else "☐"} ${t.text}", fontSize = 12.sp, color = if (t.done) secondaryColor else primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+
+        WidgetKind.TODO_CHECKLIST -> {
+            if (!is1x1 && !is4x1) {
+                Text("Чеклист дня", fontSize = 11.sp, color = secondaryColor)
+            }
+            if (snapshot.todos.isEmpty()) {
+                Text("Список пуст", fontSize = 11.sp, color = secondaryColor)
+            } else {
+                val limit = when {
+                    is1x1 || is4x1 -> 2
+                    previewSize == WidgetPreviewSize.SIZE_4X2 -> 4
+                    else -> 3
+                }
+                snapshot.todos.take(limit).forEach { t ->
+                    Text(
+                        "${if (t.done) "☑" else "☐"} ${t.text}",
+                        fontSize = if (is1x1 || is1x2) 10.sp else 12.sp,
+                        color = if (t.done) secondaryColor else primaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        WidgetKind.QUICK_COUNTER -> {
+            when {
+                is1x1 -> {
+                    Text("${snapshot.counterValue}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    Text("[−]  [+]", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accentColor)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(snapshot.counterLabel, fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${snapshot.counterValue}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
                         }
+                        AccentPill("[−]  [+]  Сброс", accentColor)
                     }
                 }
-                WidgetKind.QUICK_COUNTER -> {
-                    Text(snapshot.counterLabel, fontSize = 11.sp, color = secondaryColor)
-                    Text("${snapshot.counterValue}   [−] [+]", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryColor)
+                else -> {
+                    Text(snapshot.counterLabel, fontSize = 11.sp, color = secondaryColor, maxLines = if (is1x2) 2 else 1)
+                    Text("${snapshot.counterValue}   [−] [+]", fontSize = if (is1x2) 15.sp else 18.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
                 }
-                WidgetKind.QUOTE_CALM -> {
-                    Text(snapshot.quote.second, fontSize = 11.sp, color = accentColor, fontWeight = FontWeight.Bold)
-                    Text(snapshot.quote.first, fontSize = 13.sp, color = primaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+
+        WidgetKind.QUOTE_CALM -> {
+            if (!is1x1) {
+                AccentPill(snapshot.quote.second, accentColor, compact = true)
+            }
+            Text(
+                snapshot.quote.first,
+                fontSize = if (is1x1 || is1x2) 11.sp else 13.sp,
+                color = primaryColor,
+                maxLines = if (is1x2) 5 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        WidgetKind.DAY_PROGRESS -> {
+            val pct = (snapshot.dayProgressPct * 100).toInt()
+            if (is4x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${snapshot.clockDate} · День $pct%", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum, modifier = Modifier.weight(1f))
+                    AccentPill("${snapshot.batteryPct}%", accentColor, compact = true)
                 }
-                WidgetKind.DAY_PROGRESS -> {
-                    Text("День: ${(snapshot.dayProgressPct * 100).toInt()}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { snapshot.dayProgressPct }, color = accentColor, modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape))
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (is1x1) "$pct%" else "День: $pct%", fontSize = if (is1x1) 20.sp else 17.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    AccentPill("${snapshot.batteryPct}%", accentColor, compact = true)
                 }
-                WidgetKind.HABIT_TRACKER -> {
+            }
+            LinearProgressIndicator(
+                progress = { snapshot.dayProgressPct },
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(ProgressShape)
+            )
+        }
+
+        WidgetKind.HABIT_TRACKER -> {
+            val statusStr = if (snapshot.habitDoneToday) "✓ Серия: ${snapshot.habit.streak}" else "Серия: ${snapshot.habit.streak}"
+            when {
+                is1x1 -> {
+                    Text(snapshot.habit.name, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    AccentPill(if (snapshot.habitDoneToday) "✓ ${snapshot.habit.streak}" else "+1 · ${snapshot.habit.streak}", accentColor, compact = true)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(snapshot.habit.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(statusStr, fontSize = 11.sp, color = secondaryColor)
+                        }
+                        AccentPill(if (snapshot.habitDoneToday) "✓  →" else "+1  →", accentColor)
+                    }
+                }
+                else -> {
                     Text("Привычка", fontSize = 11.sp, color = secondaryColor)
-                    Text(snapshot.habit.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val prefix = if (snapshot.habitDoneToday) "✓ Выполнено · Серия:" else "Серия:"
-                    Text("$prefix ${snapshot.habit.streak}", fontSize = 12.sp, color = accentColor)
+                    Text(snapshot.habit.name, fontSize = if (is1x2) 13.sp else 16.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = if (is1x2) 3 else 1, overflow = TextOverflow.Ellipsis)
+                    Text(statusStr, fontSize = 12.sp, color = accentColor, fontWeight = FontWeight.SemiBold)
                 }
-                WidgetKind.COUNTDOWN -> {
-                    Text(snapshot.countdown.title, fontSize = 12.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(CountdownWidgetProvider.formatDaysLabel(snapshot.countdownDeltaDays), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                }
-                WidgetKind.FOCUS_TIMER -> {
-                    val st = snapshot.timerState
-                    val rem = st.computeRemainingSeconds()
-                    Text("Фокус-таймер · ${st.durationSeconds / 60}м · Сессий: ${st.completedSessions}", fontSize = 11.sp, color = secondaryColor)
-                    Text(String.format(Locale.US, "%02d:%02d", rem / 60, rem % 60), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                }
-                WidgetKind.QUICK_NOTE -> {
-                    Text(snapshot.quickNote.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(snapshot.quickNote.body, fontSize = 12.sp, color = secondaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                WidgetKind.CUSTOM_PYTHON -> {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(snapshot.activeScript.lastTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(snapshot.activeScript.lastBadge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = accentColor)
+            }
+        }
+
+        WidgetKind.COUNTDOWN -> {
+            val daysLabel = CountdownWidgetProvider.formatDaysLabel(snapshot.countdownDeltaDays)
+            if (is4x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(snapshot.countdown.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(snapshot.countdown.targetDateIso, fontSize = 10.sp, color = secondaryColor, style = tnum)
                     }
-                    Text(snapshot.activeScript.lastBody, fontSize = 12.sp, color = secondaryColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(daysLabel, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = accentColor, style = tnum)
+                }
+            } else {
+                Text(snapshot.countdown.title, fontSize = if (is1x1) 10.sp else 12.sp, color = secondaryColor, maxLines = if (is1x2) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Text(daysLabel, fontSize = if (is1x1 || is1x2) 16.sp else 20.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                if (!is1x1) {
+                    Text(snapshot.countdown.targetDateIso, fontSize = 10.sp, color = accentColor, style = tnum)
                 }
             }
-            if (preset.customText.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(preset.customText, fontSize = 11.sp, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        WidgetKind.FOCUS_TIMER -> {
+            val st = snapshot.timerState
+            val rem = st.computeRemainingSeconds()
+            val formatted = String.format(Locale.US, "%02d:%02d", rem / 60, rem % 60)
+            val actionLabel = if (st.isRunning) "Пауза" else "Старт"
+            val timerProgress = (st.progressPercent() / 100f).coerceIn(0f, 1f)
+            when {
+                is1x1 -> {
+                    Text(formatted, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    AccentPill(if (st.isRunning) "⏸" else "▶", accentColor, compact = true)
+                }
+                is4x1 -> {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(formatted, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                        AccentPill("$actionLabel · Сброс · ${st.durationSeconds / 60}м", accentColor)
+                    }
+                    if (timerProgress > 0f) {
+                        LinearProgressIndicator(
+                            progress = { timerProgress },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                }
+                else -> {
+                    Text(
+                        if (is1x2) "Фокус · ${st.durationSeconds / 60}м" else "Фокус-таймер · ${st.durationSeconds / 60}м · Сессий: ${st.completedSessions}",
+                        fontSize = 10.sp,
+                        color = secondaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(formatted, fontSize = if (is1x2) 20.sp else 22.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
+                    if (timerProgress > 0f) {
+                        LinearProgressIndicator(
+                            progress = { timerProgress },
+                            color = accentColor,
+                            trackColor = accentColor.copy(alpha = 0.18f),
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(ProgressShape)
+                        )
+                    }
+                    AccentPill("$actionLabel · Сброс", accentColor, compact = is1x2)
+                }
             }
-            if (!preset.imagePath.isNullOrBlank()) {
-                Text("📷 Своё фото на фоне", fontSize = 10.sp, color = secondaryColor)
+        }
+
+        WidgetKind.QUICK_NOTE -> {
+            Text(snapshot.quickNote.title, fontSize = if (is1x1) 12.sp else 14.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(snapshot.quickNote.body, fontSize = if (is1x1 || is1x2) 10.sp else 12.sp, color = secondaryColor, maxLines = if (is1x2) 5 else 2, overflow = TextOverflow.Ellipsis)
+        }
+
+        WidgetKind.CUSTOM_PYTHON -> {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(snapshot.activeScript.lastTitle, fontSize = if (is1x1 || is1x2) 12.sp else 15.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (snapshot.activeScript.lastBadge.isNotBlank()) {
+                    Spacer(Modifier.width(4.dp))
+                    AccentPill(snapshot.activeScript.lastBadge, accentColor, compact = true)
+                }
+            }
+            Text(snapshot.activeScript.lastBody, fontSize = if (is1x1 || is1x2) 10.sp else 12.sp, color = secondaryColor, maxLines = if (is1x2) 4 else 2, overflow = TextOverflow.Ellipsis)
+            if (!is1x1 && snapshot.activeScript.lastFooter.isNotBlank()) {
+                Text(snapshot.activeScript.lastFooter, fontSize = 10.sp, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-private fun parseComposeColor(hex: String?): Color? {
+fun parseComposeColor(hex: String?): Color? {
     if (hex.isNullOrBlank()) return null
-    val norm = if (hex.startsWith("#")) hex.trim() else "#${hex.trim()}"
+    val trimmed = hex.trim()
+    val norm = if (trimmed.startsWith("#")) trimmed else "#$trimmed"
+    if (norm.length != 7 && norm.length != 9) return null
     return runCatching { Color(android.graphics.Color.parseColor(norm)) }.getOrNull()
 }

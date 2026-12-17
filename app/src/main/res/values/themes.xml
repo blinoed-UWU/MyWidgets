@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MyWidgets" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF0D0F14</item>
-        <item name="android:statusBarColor">#FF0D0F14</item>
-        <item name="android:navigationBarColor">#FF12151E</item>
+    <style name="Theme.MyWidgets" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg_light</item>
+        <item name="android:statusBarColor">@color/window_bg_light</item>
+        <item name="android:navigationBarColor">@color/window_nav_light</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

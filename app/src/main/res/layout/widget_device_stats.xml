@@ -28,6 +28,7 @@
             android:textSize="11sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#9CA3AF" />
 
         <TextView
@@ -40,7 +41,19 @@
             android:textSize="18sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#F9FAFB" />
+
+        <ProgressBar
+            android:id="@+id/pb_stats_battery"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="4dp"
+            android:max="100"
+            android:progress="85"
+            android:progressDrawable="@drawable/widget_progress_bar" />
 
         <TextView
             android:id="@+id/tv_stats_mem"
@@ -48,7 +61,7 @@
             android:layout_height="wrap_content"
             android:text="ОЗУ: 4.2 ГБ · Диск: 48 ГБ"
             android:textSize="11sp"
-            android:maxLines="1"
+            android:maxLines="2"
             android:ellipsize="end"
             android:textColor="#818CF8" />
 

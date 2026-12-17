@@ -95,6 +95,18 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.SmartBriefWidgetProvider"
+            android:exported="true"
+            android:label="Сводка дня">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/smart_brief_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.NextLessonWidgetProvider"
             android:exported="true"
             android:label="Следующий урок">

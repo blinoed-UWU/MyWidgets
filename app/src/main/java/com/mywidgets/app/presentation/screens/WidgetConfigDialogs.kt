@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -36,9 +36,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +71,7 @@ import com.mywidgets.app.widgets.FocusTimerWidgetProvider
 import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
 import com.mywidgets.app.widgets.QuickLaunchWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
+import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.TodoChecklistWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -83,11 +89,13 @@ fun TodoManagerDialog(
     val colors = MaterialTheme.colorScheme
     var todos by remember { mutableStateOf(store.getTodos()) }
     var newText by remember { mutableStateOf("") }
+    val doneCount = remember(todos) { todos.count { it.done } }
 
     fun persist(updated: List<TodoItem>) {
         todos = updated
         store.saveTodos(updated)
         TodoChecklistWidgetProvider.updateAll(context)
+        SmartBriefWidgetProvider.updateAll(context)
         onChanged()
     }
 
@@ -114,7 +122,7 @@ fun TodoManagerDialog(
                                 newText = ""
                             }
                         }
-                    ) { Icon(Icons.Rounded.Add, contentDescription = "Добавить") }
+                    ) { Icon(Icons.Rounded.Add, contentDescription = "Добавить задачу", tint = colors.primary) }
                 }
 
                 HorizontalDivider()
@@ -125,7 +133,7 @@ fun TodoManagerDialog(
                 ) {
                     if (todos.isEmpty()) {
                         item {
-                            Text("Список задач пуст", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                            Text("Список задач пуст — добавьте первую задачу выше.", fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
                     }
                     items(todos, key = { it.id }) { item ->
@@ -134,7 +142,7 @@ fun TodoManagerDialog(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -144,21 +152,35 @@ fun TodoManagerDialog(
                                     }
                                 )
                                 Text(
-                                    item.text,
+                                    text = item.text,
                                     fontSize = 13.sp,
                                     color = if (item.done) colors.onSurfaceVariant else colors.onSurface,
+                                    textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
-                                    onClick = { persist(todos.filterNot { it.id == item.id }) },
-                                    modifier = Modifier.size(32.dp)
+                                    onClick = { persist(todos.filterNot { it.id == item.id }) }
                                 ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Удалить", modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = "Удалить задачу ${item.text}",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = colors.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
+                    }
+                }
+
+                if (doneCount > 0) {
+                    TextButton(
+                        onClick = { persist(todos.filterNot { it.done }) },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Убрать выполненные ($doneCount)", fontSize = 12.sp)
                     }
                 }
             }
@@ -176,11 +198,13 @@ fun HabitManagerDialog(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var habits by remember { mutableStateOf(store.getHabits()) }
+    var activeHabitId by remember { mutableStateOf(store.getCurrentHabit().id) }
     var newName by remember { mutableStateOf("") }
 
     fun persist(updated: List<HabitItem>) {
         habits = updated
         store.saveHabits(updated)
+        activeHabitId = store.getCurrentHabit().id
         HabitTrackerWidgetProvider.updateAll(context)
         onChanged()
     }
@@ -204,14 +228,24 @@ fun HabitManagerDialog(
                     IconButton(
                         onClick = {
                             if (newName.isNotBlank()) {
-                                persist(listOf(HabitItem(UUID.randomUUID().toString(), newName.trim(), 0)) + habits)
+                                val created = HabitItem(UUID.randomUUID().toString(), newName.trim(), 0)
+                                store.saveHabits(listOf(created) + habits)
                                 store.setActiveHabitIndex(0)
+                                habits = store.getHabits()
+                                activeHabitId = created.id
+                                HabitTrackerWidgetProvider.updateAll(context)
+                                onChanged()
                                 newName = ""
                             }
                         }
-                    ) { Icon(Icons.Rounded.Add, contentDescription = "Добавить") }
+                    ) { Icon(Icons.Rounded.Add, contentDescription = "Добавить привычку", tint = colors.primary) }
                 }
 
+                Text(
+                    "Нажмите на привычку, чтобы выбрать её активной на виджете.",
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant
+                )
                 HorizontalDivider()
 
                 LazyColumn(
@@ -219,26 +253,58 @@ fun HabitManagerDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (habits.isEmpty()) {
-                        item { Text("Добавьте первую привычку", fontSize = 12.sp, color = colors.onSurfaceVariant) }
+                        item { Text("Добавьте первую привычку выше.", fontSize = 12.sp, color = colors.onSurfaceVariant) }
                     }
                     items(habits.indices.toList(), key = { habits[it].id }) { idx ->
                         val h = habits[idx]
                         val doneToday = store.isHabitDoneToday(h)
+                        val isActive = h.id == activeHabitId
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isActive) colors.primaryContainer.copy(alpha = 0.6f) else colors.surfaceVariant
+                            ),
+                            border = if (isActive) BorderStroke(1.dp, colors.primary) else null,
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.clickable {
+                            modifier = Modifier.clickable(role = Role.Button) {
                                 store.setActiveHabitIndex(idx)
+                                activeHabitId = h.id
                                 HabitTrackerWidgetProvider.updateAll(context)
                                 onChanged()
                             }
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(h.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            h.name,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp,
+                                            color = colors.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (isActive) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = colors.primary
+                                            ) {
+                                                Text(
+                                                    "Виджет",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colors.onPrimary,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     Text(
                                         if (doneToday) "✓ Сегодня · Серия: ${h.streak}" else "Серия: ${h.streak}",
                                         fontSize = 11.sp,
@@ -247,12 +313,16 @@ fun HabitManagerDialog(
                                 }
                                 TextButton(onClick = {
                                     persist(habits.map { if (it.id == h.id) it.copy(streak = 0, lastCompletedDate = "") else it })
-                                }) { Text("0", fontSize = 11.sp) }
+                                }) { Text("Сброс", fontSize = 11.sp) }
                                 IconButton(
-                                    onClick = { persist(habits.filterNot { it.id == h.id }) },
-                                    modifier = Modifier.size(32.dp)
+                                    onClick = { persist(habits.filterNot { it.id == h.id }) }
                                 ) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Удалить", modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = "Удалить привычку ${h.name}",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = colors.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -273,6 +343,7 @@ fun QuickNoteManagerDialog(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var notes by remember { mutableStateOf(store.getQuickNotes()) }
+    var activeNoteId by remember { mutableStateOf(store.getCurrentQuickNote().id) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -280,6 +351,7 @@ fun QuickNoteManagerDialog(
     fun persist(updated: List<QuickNote>) {
         notes = updated
         store.saveQuickNotes(updated)
+        activeNoteId = store.getCurrentQuickNote().id
         QuickNoteWidgetProvider.updateAll(context)
         onChanged()
     }
@@ -311,15 +383,20 @@ fun QuickNoteManagerDialog(
                     Button(
                         onClick = {
                             if (title.isNotBlank() || body.isNotBlank()) {
+                                val createdId = UUID.randomUUID().toString()
                                 val updated = if (editingId != null) {
                                     notes.map {
                                         if (it.id == editingId) it.copy(title = title.ifBlank { "Заметка" }, body = body) else it
                                     }
                                 } else {
-                                    listOf(QuickNote(UUID.randomUUID().toString(), title.ifBlank { "Заметка" }, body)) + notes
+                                    listOf(QuickNote(createdId, title.ifBlank { "Заметка" }, body)) + notes
                                 }
-                                persist(updated)
+                                store.saveQuickNotes(updated)
                                 if (editingId == null) store.setActiveQuickNoteIndex(0)
+                                notes = updated
+                                activeNoteId = store.getCurrentQuickNote().id
+                                QuickNoteWidgetProvider.updateAll(context)
+                                onChanged()
                                 editingId = null
                                 title = ""
                                 body = ""
@@ -337,12 +414,21 @@ fun QuickNoteManagerDialog(
 
                 HorizontalDivider()
 
+                if (notes.isEmpty()) {
+                    Text("Заметок пока нет.", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                }
+
                 notes.forEachIndexed { idx, note ->
+                    val isActive = note.id == activeNoteId
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isActive) colors.primaryContainer.copy(alpha = 0.6f) else colors.surfaceVariant
+                        ),
+                        border = if (isActive) BorderStroke(1.dp, colors.primary) else null,
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable {
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             store.setActiveQuickNoteIndex(idx)
+                            activeNoteId = note.id
                             editingId = note.id
                             title = note.title
                             body = note.body
@@ -351,18 +437,40 @@ fun QuickNoteManagerDialog(
                         }
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(note.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(note.body, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    note.title,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    note.body,
+                                    fontSize = 11.sp,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                             IconButton(
-                                onClick = { persist(notes.filterNot { it.id == note.id }) },
-                                modifier = Modifier.size(32.dp)
+                                onClick = {
+                                    if (editingId == note.id) {
+                                        editingId = null; title = ""; body = ""
+                                    }
+                                    persist(notes.filterNot { it.id == note.id })
+                                }
                             ) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Удалить", modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = "Удалить заметку ${note.title}",
+                                    modifier = Modifier.size(18.dp),
+                                    tint = colors.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -382,7 +490,7 @@ fun FocusTimerConfigDialog(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var state by remember { mutableStateOf(store.getFocusTimerState()) }
-    val durations = listOf(5, 15, 25, 45, 60)
+    val durations = remember { listOf(5, 15, 25, 45, 60) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -391,7 +499,7 @@ fun FocusTimerConfigDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Длительность сессии (мин):", fontSize = 12.sp, color = colors.onSurfaceVariant)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(durations) { mins ->
+                    items(durations, key = { it }) { mins ->
                         FilterChip(
                             selected = state.durationSeconds == mins * 60,
                             onClick = {
@@ -411,7 +519,7 @@ fun FocusTimerConfigDialog(
                         )
                     }
                 }
-                Text("Завершённых сессий: ${state.completedSessions}", fontSize = 13.sp)
+                Text("Завершённых сессий: ${state.completedSessions}", fontSize = 13.sp, color = colors.onSurface)
                 OutlinedButton(
                     onClick = {
                         val next = state.copy(completedSessions = 0)
@@ -454,6 +562,7 @@ fun WeatherCityDialog(
                 )
             )
             val ok = WeatherWidgetProvider.fetchAndRefresh(context)
+            SmartBriefWidgetProvider.updateAll(context)
             onChanged()
             Toast.makeText(
                 context,
@@ -496,7 +605,7 @@ fun WeatherCityDialog(
                         }
                     ) {
                         if (isBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Rounded.Search, contentDescription = "Найти")
+                        else Icon(Icons.Rounded.Search, contentDescription = "Найти город")
                     }
                 }
 
@@ -508,10 +617,10 @@ fun WeatherCityDialog(
                         Card(
                             colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().clickable { selectCity(city) }
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { selectCity(city) }
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text(city.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                Text(city.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.onSurface)
                                 if (city.region.isNotBlank()) {
                                     Text(city.region, fontSize = 11.sp, color = colors.onSurfaceVariant)
                                 }
@@ -528,6 +637,7 @@ fun WeatherCityDialog(
                     isBusy = true
                     scope.launch {
                         val ok = WeatherWidgetProvider.fetchAndRefresh(context)
+                        SmartBriefWidgetProvider.updateAll(context)
                         onChanged()
                         Toast.makeText(context, if (ok) "Погода обновлена" else "Нет подключения к сети", Toast.LENGTH_SHORT).show()
                         isBusy = false
@@ -535,7 +645,7 @@ fun WeatherCityDialog(
                     }
                 }
             ) {
-                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Обновить")
             }
@@ -574,6 +684,11 @@ fun QuickLaunchPickerDialog(
         isLoading = false
     }
 
+    val installedPackages = remember(installed) {
+        installed.mapTo(HashSet(installed.size)) { it.packageName }
+    }
+    val hasUninstalledSelected = !isLoading && selected.any { it.packageName !in installedPackages }
+
     val filtered = remember(installed, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) installed else installed.filter {
@@ -586,6 +701,59 @@ fun QuickLaunchPickerDialog(
         title = { Text("Текстовый док (${selected.size}/4)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (selected.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(selected, key = { it.packageName }) { chosen ->
+                            val isMissing = !isLoading && chosen.packageName !in installedPackages
+                            InputChip(
+                                selected = true,
+                                onClick = {
+                                    selected = selected.filterNot { it.packageName == chosen.packageName }
+                                },
+                                label = {
+                                    Text(
+                                        text = if (isMissing) "${chosen.label} (удалено)" else chosen.label,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Убрать ${chosen.label}",
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                colors = if (isMissing) {
+                                    InputChipDefaults.inputChipColors(
+                                        selectedContainerColor = colors.errorContainer,
+                                        selectedLabelColor = colors.onErrorContainer,
+                                        selectedTrailingIconColor = colors.onErrorContainer
+                                    )
+                                } else {
+                                    InputChipDefaults.inputChipColors()
+                                },
+                                border = if (isMissing) {
+                                    InputChipDefaults.inputChipBorder(
+                                        enabled = true,
+                                        selected = true,
+                                        selectedBorderColor = colors.error
+                                    )
+                                } else {
+                                    InputChipDefaults.inputChipBorder(enabled = true, selected = true)
+                                }
+                            )
+                        }
+                    }
+                    if (hasUninstalledSelected) {
+                        Text(
+                            "Нажмите на удалённое приложение выше, чтобы освободить слот.",
+                            fontSize = 11.sp,
+                            color = colors.error
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -602,6 +770,11 @@ fun QuickLaunchPickerDialog(
                         modifier = Modifier.heightIn(max = 260.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        if (filtered.isEmpty()) {
+                            item {
+                                Text("Приложения не найдены", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                            }
+                        }
                         items(filtered, key = { it.packageName }) { app ->
                             val isChosen = selected.any { it.packageName == app.packageName }
                             Card(
@@ -610,7 +783,7 @@ fun QuickLaunchPickerDialog(
                                 ),
                                 border = if (isChosen) BorderStroke(1.dp, colors.primary) else null,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().clickable {
+                                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
                                     selected = if (isChosen) {
                                         selected.filterNot { it.packageName == app.packageName }
                                     } else if (selected.size < 4) {
@@ -622,12 +795,23 @@ fun QuickLaunchPickerDialog(
                                 }
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(app.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                    Text(
+                                        app.label,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isChosen) colors.onPrimaryContainer else colors.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     if (isChosen) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = "Выбрано",
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }

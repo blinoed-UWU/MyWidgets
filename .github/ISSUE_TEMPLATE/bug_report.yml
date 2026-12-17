@@ -1,0 +1,87 @@
+name: Баг-репорт / Bug Report
+description: Сообщить об ошибке, краше или проблеме с отображением виджета
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за помощь в улучшении **MyWidgets**! Пожалуйста, заполните поля ниже — это поможет быстро воспроизвести и исправить проблему.
+
+  - type: input
+    id: version
+    attributes:
+      label: Версия MyWidgets / App Version
+      description: Посмотреть можно в приложении в блоке обновлений или в «О приложении».
+      placeholder: "например, v2.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Устройство, Android и лаунчер / Device, OS & Launcher
+      description: Укажите модель телефона/планшета, версию Android/оболочки и рабочий стол (лаунчер).
+      placeholder: "например, Xiaomi 14 · HyperOS 2 (Android 15) · Стандартный лаунчер / Samsung S24 One UI 7 / Pixel Nova Launcher"
+    validations:
+      required: true
+
+  - type: input
+    id: widget
+    attributes:
+      label: Затронутый виджет и его размер / Widget & Grid Size
+      description: Если проблема связана с виджетом, укажите его название и размер сетки.
+      placeholder: "например, Следующий урок (4×1) / Python-виджет (2×2) / Нет (внутри приложения)"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Тема / Theme
+      options:
+        - Авто (Auto)
+        - Светлая (Light)
+        - Тёмная (Dark)
+        - Блюр (Blur)
+        - Кастомный пресет / Фото-фон
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание проблемы / What happened?
+      description: Чётко опишите, что пошло не так и что вы ожидали увидеть.
+      placeholder: "Когда я сжимаю виджет до 4×1..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги воспроизведения / Steps to Reproduce
+      placeholder: |
+        1. Добавить виджет '...' на рабочий стол
+        2. Изменить размер на '...'
+        3. Нажать на '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Скриншоты или логи / Screenshots or Logcat
+      description: Перетащите сюда скриншоты или вставьте фрагмент логов, если есть.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Проверка перед отправкой / Checklist
+      options:
+        - label: Я проверил(а), что установлена последняя версия из Releases
+          required: false
+        - label: Для проблем с фоном/уведомлениями я проверил(а) гайд по настройке батареи и «Ограниченных настроек» (docs/OEM_SETUP.md)
+          required: false

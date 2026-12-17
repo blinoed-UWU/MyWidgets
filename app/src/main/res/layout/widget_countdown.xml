@@ -20,16 +20,41 @@
         android:padding="12dp"
         android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/tv_countdown_title"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Каникулы"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="#9CA3AF" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/tv_countdown_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Каникулы"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#9CA3AF" />
+
+            <TextView
+                android:id="@+id/tv_countdown_date_inline"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_pill_accent"
+                android:paddingLeft="7dp"
+                android:paddingRight="7dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:text="17.12.2026"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:visibility="gone"
+                android:textColor="#818CF8" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_countdown_days"
@@ -41,6 +66,7 @@
             android:textSize="24sp"
             android:textStyle="bold"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#F9FAFB" />
 
         <TextView
@@ -50,6 +76,7 @@
             android:text="17.12.2026"
             android:textSize="11sp"
             android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#818CF8" />
 
         <TextView

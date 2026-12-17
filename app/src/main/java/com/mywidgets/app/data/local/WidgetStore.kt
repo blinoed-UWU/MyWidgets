@@ -672,7 +672,7 @@ class WidgetStore(context: Context) {
             id = "default_py",
             name = "Смарт-статус",
             code = """
-                # Виджет на Python для MyWidgets v2.0
+                # Виджет на Python для MyWidgets v2.1
                 # Переменные: time, date, hour, minute, weekday, battery,
                 #             next_lesson, lessons_left, day_progress,
                 #             temp, weather, city
@@ -894,6 +894,24 @@ class WidgetStore(context: Context) {
                 put("longitude", w.longitude)
             }
         )
+        val shortcutsArr = JSONArray()
+        getQuickLaunchShortcuts().forEach { s ->
+            shortcutsArr.put(
+                JSONObject().apply {
+                    put("label", s.label)
+                    put("packageName", s.packageName)
+                }
+            )
+        }
+        root.put("quickLaunchShortcuts", shortcutsArr)
+        val timer = getFocusTimerState()
+        root.put(
+            "focusTimer",
+            JSONObject().apply {
+                put("durationSeconds", timer.durationSeconds)
+                put("completedSessions", timer.completedSessions)
+            }
+        )
         return root.toString(2)
     }
 
@@ -959,6 +977,28 @@ class WidgetStore(context: Context) {
                     latitude = w.optDouble("latitude", 55.7558),
                     longitude = w.optDouble("longitude", 37.6173),
                     updatedAtEpochMs = 0L
+                )
+            )
+        }
+        root.optJSONArray("quickLaunchShortcuts")?.let { arr ->
+            val items = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val label = o.optString("label").ifBlank { return@mapNotNull null }
+                val pkg = o.optString("packageName").ifBlank { return@mapNotNull null }
+                QuickLaunchShortcut(label, pkg)
+            }
+            if (items.isNotEmpty()) saveQuickLaunchShortcuts(items)
+        }
+        root.optJSONObject("focusTimer")?.let { t ->
+            val dur = t.optInt("durationSeconds", 25 * 60).coerceIn(60, 180 * 60)
+            val sessions = t.optInt("completedSessions", 0).coerceAtLeast(0)
+            saveFocusTimerState(
+                FocusTimerState(
+                    isRunning = false,
+                    durationSeconds = dur,
+                    remainingSeconds = dur,
+                    endEpochMs = 0L,
+                    completedSessions = sessions
                 )
             )
         }

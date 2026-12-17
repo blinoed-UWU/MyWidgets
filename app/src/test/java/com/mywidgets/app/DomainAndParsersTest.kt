@@ -6,6 +6,9 @@ import com.mywidgets.app.data.remote.WeatherCodeMapper
 import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.Lesson
+import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
+import com.mywidgets.app.domain.model.WidgetSizeClassifier
 import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
@@ -13,10 +16,10 @@ import com.mywidgets.app.domain.usecase.MonthMatrixFormatter
 import com.mywidgets.app.domain.usecase.RunCustomWidgetScriptUseCase
 import com.mywidgets.app.domain.usecase.ScriptContext
 import com.mywidgets.app.widgets.CountdownWidgetProvider
+import com.mywidgets.app.widgets.FocusTimerWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,9 +63,9 @@ class DomainAndParsersTest {
         assertEquals("Прошло 5 дн.", CountdownWidgetProvider.formatDaysLabel(-5L))
     }
 
-    // 2. GetNextLessonUseCase + DaySchedule rollover
+    // 2. GetNextLessonUseCase + active lesson progress % + shortStatusText + DaySchedule rollover
     @Test
-    fun getNextLesson_handlesActiveBreakRolloverAndEmpty() {
+    fun getNextLesson_handlesActiveProgressBreakRolloverAndEmpty() {
         val useCase = GetNextLessonUseCase()
         val lessons = listOf(
             Lesson("1", 1, "Алгебра", "08:30", "09:15", "204"),
@@ -70,25 +73,42 @@ class DomainAndParsersTest {
             Lesson("3", 2, "Химия", "08:30", "09:15", "101")
         )
 
-        // Monday 08:45 -> active Алгебра, 30 min left, 1 lesson remaining, following Физика
+        // Monday 08:45 -> active Алгебра, 15/45 min = 33%, 30 min left, 1 lesson remaining, following Физика
         val active = useCase(lessons, LocalDateTime.of(2026, 12, 14, 8, 45))
         assertTrue(active.isCurrent)
         assertEquals("Алгебра", active.currentOrNext?.subject)
         assertEquals("Физика", active.followingLesson?.subject)
         assertEquals(1, active.remainingCount)
         assertEquals("До конца: 30 мин", active.statusText)
+        assertEquals("30м", active.shortStatusText)
+        assertEquals(33, active.progressPercent)
 
-        // Monday 09:20 -> break before Физика (5 min), 1 remaining
+        // Monday 09:14 -> near end of Алгебра (44/45 min = 97%)
+        val nearEnd = useCase(lessons, LocalDateTime.of(2026, 12, 14, 9, 14))
+        assertTrue(nearEnd.isCurrent)
+        assertEquals(97, nearEnd.progressPercent)
+        assertEquals("1м", nearEnd.shortStatusText)
+
+        // Monday 08:30 -> exact start of Алгебра (clamped to >= 1%)
+        val exactStart = useCase(lessons, LocalDateTime.of(2026, 12, 14, 8, 30))
+        assertTrue(exactStart.isCurrent)
+        assertEquals(1, exactStart.progressPercent)
+
+        // Monday 09:20 -> break before Физика (5 min), 1 remaining, 0% active progress
         val duringBreak = useCase(lessons, LocalDateTime.of(2026, 12, 14, 9, 20))
         assertFalse(duringBreak.isCurrent)
         assertEquals("Физика", duringBreak.currentOrNext?.subject)
         assertEquals("До начала: 5 мин", duringBreak.statusText)
+        assertEquals("через 5м", duringBreak.shortStatusText)
+        assertEquals(0, duringBreak.progressPercent)
         assertEquals(1, duringBreak.remainingCount)
 
         // Monday 15:00 -> rolls over to Tuesday ("Завтра")
         val afterSchool = useCase(lessons, LocalDateTime.of(2026, 12, 14, 15, 0))
         assertEquals("Химия", afterSchool.currentOrNext?.subject)
         assertEquals("Завтра", afterSchool.dayLabel)
+        assertEquals("Завтра", afterSchool.shortStatusText)
+        assertEquals(0, afterSchool.progressPercent)
 
         val daySched = useCase.getDaySchedule(lessons, LocalDateTime.of(2026, 12, 14, 15, 0))
         assertTrue(daySched.dayLabel.startsWith("Завтра"))
@@ -99,9 +119,144 @@ class DomainAndParsersTest {
         val empty = useCase(emptyList(), LocalDateTime.of(2026, 12, 14, 10, 0))
         assertNull(empty.currentOrNext)
         assertEquals("Расписание пусто", empty.statusText)
+        assertEquals("Пусто", empty.shortStatusText)
+        assertEquals(0, empty.progressPercent)
     }
 
-    // 3. RunCustomWidgetScriptUseCase (Python DSL)
+    // 3. 2D WidgetSizeClassifier: 1x1, 2x1, 3x1, 4x1, 1x2, 1x4, 2x2, 4x2, 4x3 + OEM portrait/landscape resolution
+    @Test
+    fun widgetSizeClassifier_classifiesAll2DGridShapesWithoutCollapsingStripsOrColumns() {
+        // 1x1 true tiny square
+        val s1x1 = WidgetSizeClassifier.classify(64, 64)
+        assertEquals(WidgetLayoutTier.TINY_SQUARE, s1x1.tier)
+        assertTrue(s1x1.isTinySquare)
+        assertTrue(s1x1.isNarrow)
+        assertTrue(s1x1.isShort)
+        assertFalse(s1x1.isWideStrip)
+        assertFalse(s1x1.isTallColumn)
+
+        // 2x1 medium wide strip
+        val s2x1 = WidgetSizeClassifier.classify(130, 64)
+        assertEquals(WidgetLayoutTier.WIDE_STRIP, s2x1.tier)
+        assertTrue(s2x1.isWideStrip)
+        assertTrue(s2x1.isMediumWidth)
+        assertFalse(s2x1.isWide)
+        assertFalse(s2x1.isTinySquare)
+
+        // 3x1 wide strip
+        val s3x1 = WidgetSizeClassifier.classify(210, 64)
+        assertEquals(WidgetLayoutTier.WIDE_STRIP, s3x1.tier)
+        assertTrue(s3x1.isWideStrip)
+        assertTrue(s3x1.isWide)
+        assertFalse(s3x1.isTinySquare)
+
+        // 4x1 wide strip (the user-reported bug case — must NEVER be TINY_SQUARE!)
+        val s4x1 = WidgetSizeClassifier.classify(290, 64)
+        assertEquals(WidgetLayoutTier.WIDE_STRIP, s4x1.tier)
+        assertTrue(s4x1.isWideStrip)
+        assertTrue(s4x1.isWide)
+        assertTrue(s4x1.isExtraWide)
+        assertTrue(s4x1.isShort)
+        assertFalse(s4x1.isTinySquare)
+        assertFalse(s4x1.isNarrow)
+
+        // 1x2 tall narrow column (also previously collapsed to isTiny!)
+        val s1x2 = WidgetSizeClassifier.classify(70, 140)
+        assertEquals(WidgetLayoutTier.TALL_COLUMN, s1x2.tier)
+        assertTrue(s1x2.isTallColumn)
+        assertTrue(s1x2.isNarrow)
+        assertFalse(s1x2.isShort)
+        assertFalse(s1x2.isExpandedHeight)
+        assertFalse(s1x2.isTinySquare)
+
+        // 1x4 extra-tall narrow column
+        val s1x4 = WidgetSizeClassifier.classify(70, 280)
+        assertEquals(WidgetLayoutTier.TALL_COLUMN, s1x4.tier)
+        assertTrue(s1x4.isTallColumn)
+        assertTrue(s1x4.isExpandedHeight)
+        assertTrue(s1x4.isVeryTall)
+        assertFalse(s1x4.isTinySquare)
+
+        // 2x2 compact card
+        val s2x2 = WidgetSizeClassifier.classify(145, 145)
+        assertEquals(WidgetLayoutTier.COMPACT_CARD, s2x2.tier)
+        assertTrue(s2x2.isCompactCard)
+        assertTrue(s2x2.isMediumWidth)
+        assertFalse(s2x2.isShort)
+        assertFalse(s2x2.isExpandedHeight)
+
+        // 4x2 standard card
+        val s4x2 = WidgetSizeClassifier.classify(290, 150)
+        assertEquals(WidgetLayoutTier.STANDARD_CARD, s4x2.tier)
+        assertTrue(s4x2.isStandardCard)
+        assertTrue(s4x2.isWide)
+        assertFalse(s4x2.isShort)
+        assertFalse(s4x2.isExpandedHeight)
+
+        // 4x3 large card
+        val s4x3 = WidgetSizeClassifier.classify(290, 220)
+        assertEquals(WidgetLayoutTier.LARGE_CARD, s4x3.tier)
+        assertTrue(s4x3.isLargeCard)
+        assertTrue(s4x3.isWide)
+        assertTrue(s4x3.isExpandedHeight)
+    }
+
+    @Test
+    fun widgetSizeClassifier_resolvesPortraitLandscapeAndOemBundlesSafely() {
+        // Classic Pixel / One UI / HyperOS portrait bundle for 4x2:
+        // minH = 62 (landscape height!), maxH = 150 (portrait height!)
+        val portrait4x2 = WidgetSizeClassifier.resolveAndClassify(
+            minW = 290,
+            maxW = 340,
+            minH = 62,
+            maxH = 150,
+            isLandscape = false
+        )
+        assertEquals(290, portrait4x2.widthDp)
+        assertEquals(150, portrait4x2.heightDp)
+        assertEquals(WidgetLayoutTier.STANDARD_CARD, portrait4x2.tier)
+
+        // Same widget in landscape uses (maxW=340, minH=62) -> WIDE_STRIP
+        val landscape4x2 = WidgetSizeClassifier.resolveAndClassify(
+            minW = 290,
+            maxW = 340,
+            minH = 62,
+            maxH = 150,
+            isLandscape = true
+        )
+        assertEquals(340, landscape4x2.widthDp)
+        assertEquals(62, landscape4x2.heightDp)
+        assertEquals(WidgetLayoutTier.WIDE_STRIP, landscape4x2.tier)
+
+        // Android 12+ OPTION_APPWIDGET_SIZES picks portrait vs landscape accurately
+        val sizes = listOf(290 to 68, 340 to 48)
+        val fromSizesPortrait = WidgetSizeClassifier.resolveAndClassify(
+            minW = 0, maxW = 0, minH = 0, maxH = 0,
+            isLandscape = false,
+            reportedSizes = sizes
+        )
+        assertEquals(290, fromSizesPortrait.widthDp)
+        assertEquals(68, fromSizesPortrait.heightDp)
+        assertEquals(WidgetLayoutTier.WIDE_STRIP, fromSizesPortrait.tier)
+
+        val fromSizesLandscape = WidgetSizeClassifier.resolveAndClassify(
+            minW = 0, maxW = 0, minH = 0, maxH = 0,
+            isLandscape = true,
+            reportedSizes = sizes
+        )
+        assertEquals(340, fromSizesLandscape.widthDp)
+        assertEquals(48, fromSizesLandscape.heightDp)
+
+        // Missing / zero OEM options fall back safely to default 180x110 (COMPACT_CARD, never TINY_SQUARE)
+        val fallback = WidgetSizeClassifier.resolveAndClassify(
+            minW = 0, maxW = 0, minH = 0, maxH = 0, isLandscape = false
+        )
+        assertEquals(WidgetSizeClassifier.DEFAULT_WIDTH_DP, fallback.widthDp)
+        assertEquals(WidgetSizeClassifier.DEFAULT_HEIGHT_DP, fallback.heightDp)
+        assertEquals(WidgetLayoutTier.COMPACT_CARD, fallback.tier)
+    }
+
+    // 4. RunCustomWidgetScriptUseCase (Python DSL)
     @Test
     fun pythonDsl_supportsElifAndOrLeftAssocMathBuiltinsAndWeather() {
         val runner = RunCustomWidgetScriptUseCase()
@@ -142,7 +297,7 @@ class DomainAndParsersTest {
         assertEquals("ok", res.consoleOutput)
     }
 
-    // 4. AsciiShapeRenderer (7 shapes + dice face-on 1..6)
+    // 5. AsciiShapeRenderer (7 shapes + dice face-on 1..6)
     @Test
     fun asciiRenderer_rendersAllSevenShapesAndDistinctDiceFaces() {
         for (shape in AsciiShape.entries) {
@@ -161,17 +316,17 @@ class DomainAndParsersTest {
         assertNotEquals(faceOutputs[0], faceOutputs[5])
     }
 
-    // 5. GitHubUpdater Semver Comparison
+    // 6. GitHubUpdater Semver Comparison
     @Test
     fun semverComparison_handlesPrefixesSuffixesAndEquality() {
-        assertTrue(GitHubUpdater.isVersionNewer("2.0.0", "1.3.1"))
-        assertTrue(GitHubUpdater.isVersionNewer("v2.0", "1.9.9"))
+        assertTrue(GitHubUpdater.isVersionNewer("2.1.0", "2.0.0"))
+        assertTrue(GitHubUpdater.isVersionNewer("v2.1", "2.0.9"))
         assertTrue(GitHubUpdater.isVersionNewer("1.3.2-rc1", "1.3.1"))
-        assertFalse(GitHubUpdater.isVersionNewer("1.3.1", "1.3.1"))
+        assertFalse(GitHubUpdater.isVersionNewer("2.1.0", "2.1.0"))
         assertFalse(GitHubUpdater.isVersionNewer("1.2.9", "1.3.0"))
     }
 
-    // 6. ScheduleSyncClient smart text & folded ICS with room extraction
+    // 7. ScheduleSyncClient smart text & folded ICS with room extraction
     @Test
     fun scheduleSync_extractsRoomsFromTextAndUnfoldedIcs() {
         val client = ScheduleSyncClient()
@@ -210,9 +365,12 @@ class DomainAndParsersTest {
         assertEquals("11:15", fromIcs[0].endTime)
     }
 
-    // 7. WeatherCodeMapper, MonthMatrixFormatter, FocusTimerState
+    // 8. WeatherCodeMapper, MonthMatrixFormatter (full/compact/narrow/micro), FocusTimerState & Catalog count
     @Test
-    fun weatherMapper_monthMatrix_andFocusTimerRemainingWorkAccurately() {
+    fun weatherMapper_monthMatrix_focusTimerAndWidgetCatalogWorkAccurately() {
+        assertEquals(21, WidgetKind.entries.size)
+        assertTrue(WidgetKind.entries.contains(WidgetKind.SMART_BRIEF))
+
         assertEquals("☀" to "Ясно", WeatherCodeMapper.describe(0))
         assertEquals("🌧" to "Дождь", WeatherCodeMapper.describe(61))
         assertEquals("❄" to "Снег", WeatherCodeMapper.describe(73))
@@ -224,6 +382,9 @@ class DomainAndParsersTest {
         assertEquals(15, leapFeb.daysPassed)
         assertEquals(14, leapFeb.daysLeft)
         assertTrue(leapFeb.fullGrid.contains("◉"))
+        assertTrue(leapFeb.narrowGrid.contains("◉"))
+        assertEquals(8, leapFeb.narrowGrid.split('\n').size) // 29 days / 4 per row = 8 rows
+        assertEquals(2, leapFeb.microGrid.split('\n').size) // 2x5 micro grid
 
         val dec = MonthMatrixFormatter.build(LocalDate.of(2026, 12, 31))
         assertEquals(31, dec.daysTotal)
@@ -233,9 +394,21 @@ class DomainAndParsersTest {
             isRunning = true,
             durationSeconds = 1500,
             remainingSeconds = 1500,
-            endEpochMs = 1_060_000L
+            endEpochMs = 1_750_000L
         )
-        assertEquals(60, running.computeRemainingSeconds(1_000_000L))
-        assertEquals(0, running.computeRemainingSeconds(1_100_000L))
+        assertEquals(750, running.computeRemainingSeconds(1_000_000L))
+        assertEquals(50, running.progressPercent(1_000_000L))
+        assertEquals(0, running.computeRemainingSeconds(1_800_000L))
+        assertEquals(100, running.progressPercent(1_800_000L))
+
+        val idle = FocusTimerState(isRunning = false, durationSeconds = 1500, remainingSeconds = 1500)
+        assertEquals(0, idle.progressPercent(1_000_000L))
+
+        // FocusTimer preset duration cycle includes 60 min
+        assertEquals(15, FocusTimerWidgetProvider.nextDurationMinutes(5))
+        assertEquals(25, FocusTimerWidgetProvider.nextDurationMinutes(15))
+        assertEquals(45, FocusTimerWidgetProvider.nextDurationMinutes(25))
+        assertEquals(60, FocusTimerWidgetProvider.nextDurationMinutes(45))
+        assertEquals(5, FocusTimerWidgetProvider.nextDurationMinutes(60))
     }
 }

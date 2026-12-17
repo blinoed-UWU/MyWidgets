@@ -14,13 +14,18 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
 import android.util.LruCache
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.model.WidgetPreset
+import com.mywidgets.app.domain.model.WidgetSizeClassifier
+import com.mywidgets.app.domain.model.WidgetSizeMode
 import com.mywidgets.app.domain.model.WidgetTheme
 import java.io.File
+import kotlin.math.roundToInt
 
 object WidgetThemeHelper {
 
@@ -31,32 +36,49 @@ object WidgetThemeHelper {
         val accentTextColor: Int
     )
 
-    data class WidgetSizeMode(
-        val minW: Int,
-        val minH: Int,
-        val isTiny: Boolean,
-        val isCompactHeight: Boolean,
-        val isCompactWidth: Boolean,
-        val isExpandedHeight: Boolean
-    )
-
     private val bitmapCache = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
-    fun sizeModeFor(manager: AppWidgetManager, appWidgetId: Int): WidgetSizeMode {
+    /**
+     * Resolves accurate 2D widget dimensions for the current orientation across Pixel Launcher,
+     * Samsung One UI, and Xiaomi HyperOS/MIUI (using OPTION_APPWIDGET_SIZES on API 31+ with
+     * portrait/landscape MIN/MAX fallback).
+     */
+    fun sizeModeFor(context: Context, manager: AppWidgetManager, appWidgetId: Int): WidgetSizeMode {
         val opts = manager.getAppWidgetOptions(appWidgetId)
-        val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
-        val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-        val validW = minW > 0
-        val validH = minH > 0
-        return WidgetSizeMode(
+        val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+        val reportedSizes: List<Pair<Int, Int>> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val list: ArrayList<SizeF>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                }
+                list?.mapNotNull { sf ->
+                    val w = sf.width.roundToInt()
+                    val h = sf.height.roundToInt()
+                    if (w > 0 && h > 0) w to h else null
+                } ?: emptyList()
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+
+        val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val maxW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val maxH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+
+        return WidgetSizeClassifier.resolveAndClassify(
             minW = minW,
+            maxW = maxW,
             minH = minH,
-            isTiny = (validW && minW < 95) || (validH && minH < 68),
-            isCompactHeight = validH && minH < 108,
-            isCompactWidth = validW && minW < 155,
-            isExpandedHeight = validH && minH >= 175
+            maxH = maxH,
+            isLandscape = isLandscape,
+            reportedSizes = reportedSizes
         )
     }
 
@@ -65,21 +87,40 @@ object WidgetThemeHelper {
         views: RemoteViews,
         size: WidgetSizeMode,
         contentViewId: Int = R.id.widget_content,
-        tinyDp: Int = 6,
-        compactDp: Int = 8,
-        normalDp: Int = 12
+        horizOverrideDp: Int? = null,
+        vertOverrideDp: Int? = null
     ) {
-        val dp = when {
-            size.isTiny -> tinyDp
-            size.isCompactHeight || size.isCompactWidth -> compactDp
-            else -> normalDp
+        val defaultHoriz = when (size.tier) {
+            WidgetLayoutTier.TINY_SQUARE -> 6
+            WidgetLayoutTier.WIDE_STRIP -> if (size.isWide) 12 else 8
+            WidgetLayoutTier.TALL_COLUMN -> 6
+            WidgetLayoutTier.COMPACT_CARD -> 10
+            WidgetLayoutTier.STANDARD_CARD, WidgetLayoutTier.LARGE_CARD -> 12
         }
-        val px = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            dp.toFloat(),
-            context.resources.displayMetrics
-        ).toInt()
-        views.setViewPadding(contentViewId, px, px, px, px)
+        val defaultVert = when (size.tier) {
+            WidgetLayoutTier.TINY_SQUARE -> 5
+            WidgetLayoutTier.WIDE_STRIP -> 5
+            WidgetLayoutTier.TALL_COLUMN -> 9
+            WidgetLayoutTier.COMPACT_CARD -> 10
+            WidgetLayoutTier.STANDARD_CARD, WidgetLayoutTier.LARGE_CARD -> 11
+        }
+        val hPx = dpToPx(context, horizOverrideDp ?: defaultHoriz)
+        val vPx = dpToPx(context, vertOverrideDp ?: defaultVert)
+        views.setViewPadding(contentViewId, hPx, vPx, hPx, vPx)
+    }
+
+    fun dpToPx(context: Context, dp: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        dp.toFloat(),
+        context.resources.displayMetrics
+    ).toInt()
+
+    fun setTextSizeSp(views: RemoteViews, viewId: Int, sp: Float) {
+        views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sp)
+    }
+
+    fun setMaxLines(views: RemoteViews, viewId: Int, maxLines: Int) {
+        views.setInt(viewId, "setMaxLines", maxLines.coerceAtLeast(1))
     }
 
     fun applyAdaptiveTextSize(
@@ -92,24 +133,42 @@ object WidgetThemeHelper {
         views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, if (isCompact) compactSp else normalSp)
     }
 
+    fun applyPillTint(views: RemoteViews, viewId: Int, accentColor: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                // Use opaque RGB so default SRC_IN tint replaces hue while preserving the drawable's alpha (#26 = ~15%)
+                val opaqueHue = Color.rgb(
+                    Color.red(accentColor),
+                    Color.green(accentColor),
+                    Color.blue(accentColor)
+                )
+                views.setColorStateList(
+                    viewId,
+                    "setBackgroundTintList",
+                    ColorStateList.valueOf(opaqueHue)
+                )
+            }
+        }
+    }
+
     fun applyProgressBarTint(views: RemoteViews, progressBarId: Int, accentColor: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
-                views.setColorStateList(
-                    progressBarId,
-                    "setProgressTintList",
-                    ColorStateList.valueOf(accentColor)
-                )
-                val bgTint = Color.argb(
-                    45,
+                val opaqueHue = Color.rgb(
                     Color.red(accentColor),
                     Color.green(accentColor),
                     Color.blue(accentColor)
                 )
                 views.setColorStateList(
                     progressBarId,
+                    "setProgressTintList",
+                    ColorStateList.valueOf(opaqueHue)
+                )
+                // Background track layer in widget_progress_bar.xml already carries #26 (~15%) alpha
+                views.setColorStateList(
+                    progressBarId,
                     "setProgressBackgroundTintList",
-                    ColorStateList.valueOf(bgTint)
+                    ColorStateList.valueOf(opaqueHue)
                 )
             }
         }
@@ -178,23 +237,42 @@ object WidgetThemeHelper {
         }
 
         val roundedPhoto = if (!imgPath.isNullOrBlank()) {
-            getOrDecodeRoundedBitmap(imgPath, maxDim = 320, tintOverlay = customBg)
+            getOrDecodeRoundedBitmap(imgPath, maxDim = 360, tintOverlay = customBg)
         } else {
             null
         }
 
         when {
             roundedPhoto != null -> {
+                clearRootBgTint(views)
                 views.setInt(R.id.widget_root, "setBackgroundResource", 0)
                 views.setImageViewBitmap(R.id.widget_bg_image, roundedPhoto)
                 views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
             }
             customBg != null -> {
-                views.setInt(R.id.widget_root, "setBackgroundResource", 0)
-                views.setImageViewBitmap(R.id.widget_bg_image, getOrCreateSolidRoundedBitmap(customBg))
-                views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setViewVisibility(R.id.widget_bg_image, View.GONE)
+                    views.setInt(R.id.widget_root, "setBackgroundResource", R.drawable.widget_bg_tint)
+                    runCatching {
+                        views.setColorStateList(
+                            R.id.widget_root,
+                            "setBackgroundTintList",
+                            ColorStateList.valueOf(customBg)
+                        )
+                    }
+                } else {
+                    val bmpW = (size?.widthDp ?: 180).coerceIn(64, 360)
+                    val bmpH = (size?.heightDp ?: 110).coerceIn(56, 360)
+                    views.setInt(R.id.widget_root, "setBackgroundResource", 0)
+                    views.setImageViewBitmap(
+                        R.id.widget_bg_image,
+                        getOrCreateSolidRoundedBitmap(customBg, bmpW, bmpH)
+                    )
+                    views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
+                }
             }
             else -> {
+                clearRootBgTint(views)
                 views.setInt(R.id.widget_root, "setBackgroundResource", base.backgroundRes)
                 views.setViewVisibility(R.id.widget_bg_image, View.GONE)
             }
@@ -204,7 +282,9 @@ object WidgetThemeHelper {
             applyResponsivePadding(context, views, size)
         }
 
-        if (preset.customText.isNotBlank() && size?.isCompactHeight != true && size?.isTiny != true) {
+        val showCustomOverlay = preset.customText.isNotBlank() &&
+            (size == null || (!size.isShort && !size.isNarrow))
+        if (showCustomOverlay) {
             views.setViewVisibility(R.id.tv_custom_overlay, View.VISIBLE)
             views.setTextViewText(R.id.tv_custom_overlay, preset.customText)
             views.setTextColor(R.id.tv_custom_overlay, secondary)
@@ -215,20 +295,42 @@ object WidgetThemeHelper {
         return Palette(base.backgroundRes, primary, secondary, accent)
     }
 
+    private fun clearRootBgTint(views: RemoteViews) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                views.setColorStateList(R.id.widget_root, "setBackgroundTintList", null)
+            }
+        }
+    }
+
     private fun parseHex(hex: String?): Int? {
         if (hex.isNullOrBlank()) return null
         val normalized = if (hex.startsWith("#")) hex.trim() else "#${hex.trim()}"
         return runCatching { Color.parseColor(normalized) }.getOrNull()
     }
 
-    private fun getOrCreateSolidRoundedBitmap(color: Int): Bitmap {
-        val key = "solid_$color"
+    private fun getOrCreateSolidRoundedBitmap(color: Int, widthDp: Int, heightDp: Int): Bitmap {
+        // Bucket aspect dimensions in steps of 24 to keep LRU cache compact while preventing clipped corners
+        val w = ((widthDp + 23) / 24 * 24).coerceIn(64, 360)
+        val h = ((heightDp + 23) / 24 * 24).coerceIn(56, 360)
+        val key = "solid_${color}_${w}x${h}"
         bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
+        val radius = 22f.coerceAtMost(minOf(w, h) * 0.36f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 22f, 22f, paint)
+        canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, paint)
+
+        // Subtle contrast border based on luminance
+        val lum = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255.0
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f
+            this.color = if (lum > 0.55) Color.argb(28, 0, 0, 0) else Color.argb(40, 255, 255, 255)
+        }
+        canvas.drawRoundRect(RectF(0.75f, 0.75f, w - 0.75f, h - 0.75f), radius, radius, strokePaint)
+
         bitmapCache.put(key, bmp)
         return bmp
     }

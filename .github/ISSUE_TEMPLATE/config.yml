@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "📦 Скачать последнюю версию (Releases)"
+    url: https://github.com/blinoed-UWU/MyWidgets/releases/latest
+    about: Загрузите свежий подписанный APK перед созданием баг-репорта
+  - name: "📱 Настройка для Xiaomi, Samsung, Huawei и Android 13+"
+    url: https://github.com/blinoed-UWU/MyWidgets/blob/main/docs/OEM_SETUP.md
+    about: Пошаговая инструкция по автозапуску, фоновому движку и снятию ограниченных настроек

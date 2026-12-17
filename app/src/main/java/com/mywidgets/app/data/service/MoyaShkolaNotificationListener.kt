@@ -8,6 +8,7 @@ import com.mywidgets.app.domain.model.Lesson
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.widgets.DailyScheduleWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
+import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -61,6 +62,7 @@ class MoyaShkolaNotificationListener : NotificationListenerService() {
             if (parseAndSaveIfSchedule(store, combined)) {
                 NextLessonWidgetProvider.updateAll(applicationContext)
                 DailyScheduleWidgetProvider.updateAll(applicationContext)
+                SmartBriefWidgetProvider.updateAll(applicationContext)
             }
         }
     }

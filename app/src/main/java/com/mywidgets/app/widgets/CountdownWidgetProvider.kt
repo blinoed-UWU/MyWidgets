@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.presentation.MainActivity
 import java.time.LocalDate
@@ -39,7 +40,7 @@ class CountdownWidgetProvider : BaseWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.COUNTDOWN)
             val event = store.getCountdown()
-            val size = WidgetThemeHelper.sizeModeFor(manager, id)
+            val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
 
             val today = LocalDate.now()
             val target = DateParser.parseFlexibleDate(event.targetDateIso) ?: today.plusDays(7)
@@ -52,19 +53,70 @@ class CountdownWidgetProvider : BaseWidgetProvider() {
             views.setTextViewText(R.id.tv_countdown_title, event.title)
             views.setTextViewText(R.id.tv_countdown_days, formatDaysLabel(deltaDays))
             views.setTextViewText(R.id.tv_countdown_date, formattedDate)
+            views.setTextViewText(R.id.tv_countdown_date_inline, formattedDate)
 
-            views.setViewVisibility(R.id.tv_countdown_date, if (size.isTiny || size.isCompactHeight) View.GONE else View.VISIBLE)
-            WidgetThemeHelper.applyAdaptiveTextSize(
-                views,
-                R.id.tv_countdown_days,
-                if (deltaDays < 0L) 18f else 24f,
-                if (size.isTiny) 14f else 17f,
-                size.isTiny || size.isCompactHeight || size.isCompactWidth
-            )
+            when (size.tier) {
+                WidgetLayoutTier.TINY_SQUARE -> {
+                    views.setViewVisibility(R.id.tv_countdown_date_inline, View.GONE)
+                    views.setViewVisibility(R.id.tv_countdown_date, View.GONE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_title, 1)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_days, 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_title, 10f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_days, if (deltaDays < 0L) 12.5f else 15f)
+                }
+
+                WidgetLayoutTier.WIDE_STRIP -> {
+                    views.setViewVisibility(
+                        R.id.tv_countdown_date_inline,
+                        if (size.isWide) View.VISIBLE else View.GONE
+                    )
+                    views.setViewVisibility(R.id.tv_countdown_date, View.GONE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_title, 1)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_days, 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_title, 11.5f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_countdown_days,
+                        if (size.isWide) (if (deltaDays < 0L) 16f else 20f) else (if (deltaDays < 0L) 14f else 17f)
+                    )
+                }
+
+                WidgetLayoutTier.TALL_COLUMN -> {
+                    views.setViewVisibility(R.id.tv_countdown_date_inline, View.GONE)
+                    views.setViewVisibility(R.id.tv_countdown_date, View.VISIBLE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_title, 2)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_days, 2)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_title, 11f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_days, if (deltaDays < 0L) 14f else 18f)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_date, 10f)
+                }
+
+                WidgetLayoutTier.COMPACT_CARD,
+                WidgetLayoutTier.STANDARD_CARD,
+                WidgetLayoutTier.LARGE_CARD -> {
+                    views.setViewVisibility(R.id.tv_countdown_date_inline, View.GONE)
+                    views.setViewVisibility(R.id.tv_countdown_date, View.VISIBLE)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_title, if (size.isLargeCard) 2 else 1)
+                    WidgetThemeHelper.setMaxLines(views, R.id.tv_countdown_days, 1)
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_title, 12f)
+                    WidgetThemeHelper.setTextSizeSp(
+                        views,
+                        R.id.tv_countdown_days,
+                        when (size.tier) {
+                            WidgetLayoutTier.LARGE_CARD -> if (deltaDays < 0L) 21f else 28f
+                            WidgetLayoutTier.STANDARD_CARD -> if (deltaDays < 0L) 19f else 25f
+                            else -> if (deltaDays < 0L) 16f else 21f
+                        }
+                    )
+                    WidgetThemeHelper.setTextSizeSp(views, R.id.tv_countdown_date, 11.5f)
+                }
+            }
 
             views.setTextColor(R.id.tv_countdown_title, palette.secondaryTextColor)
             views.setTextColor(R.id.tv_countdown_days, palette.primaryTextColor)
             views.setTextColor(R.id.tv_countdown_date, palette.accentTextColor)
+            views.setTextColor(R.id.tv_countdown_date_inline, palette.accentTextColor)
+            WidgetThemeHelper.applyPillTint(views, R.id.tv_countdown_date_inline, palette.accentTextColor)
 
             val openPi = PendingIntent.getActivity(
                 context, 701,

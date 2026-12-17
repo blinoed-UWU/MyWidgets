@@ -1,0 +1,53 @@
+name: Идея виджета или функции / Widget or Feature Idea
+description: Предложить новый минималистичный виджет, тему, пресет или улучшение
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Есть идея для нового минималистичного виджета, улучшения расписания, Preset Studio или Python DSL? Расскажите подробнее!
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Категория / Category
+      options:
+        - Новый виджет (New Widget)
+        - Улучшение существующего виджета (Widget Enhancement)
+        - Студия пресетов / UI приложения (App UI & Preset Studio)
+        - Python Studio / DSL
+        - Расписание и синхронизация (Schedule & Sync)
+        - Производительность / Совместимость (Performance / OEM)
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу это решает? / Use Case
+      description: Опишите сценарий использования — зачем эта функция нужна на рабочем столе каждый день.
+      placeholder: "Хочу видеть на рабочем столе..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предлагаемое решение и размеры / Proposed Design & Grid Sizes
+      description: Какие данные должны отображаться в размерах 1×1, 4×1, 1×2, 2×2, 4×2? Какие действия по нажатию?
+      placeholder: |
+        - 1×1: ...
+        - 4×1 (широкая полоса): ...
+        - 2×2: ...
+        - Нажатие: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: Референсы / Mockups (необязательно)
+      description: Скриншоты, вдохновение (Nothing OS, KWGT, Apple Widgets) или эскиз.
+    validations:
+      required: false

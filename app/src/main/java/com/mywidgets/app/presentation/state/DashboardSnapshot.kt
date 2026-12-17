@@ -47,6 +47,7 @@ import com.mywidgets.app.widgets.QuickCounterWidgetProvider
 import com.mywidgets.app.widgets.QuickLaunchWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
 import com.mywidgets.app.widgets.QuoteCalmWidgetProvider
+import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.TodoChecklistWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import com.mywidgets.app.widgets.WeekStripWidgetProvider
@@ -61,11 +62,21 @@ import java.util.Locale
 data class DashboardSnapshot(
     val themes: Map<WidgetKind, WidgetTheme>,
     val presetCounts: Map<WidgetKind, Int>,
+    val activeCounts: Map<WidgetKind, Int>,
+    val totalPinnedWidgets: Int,
     val nextLesson: NextLessonSummary,
+    val activeLessonProgress: Float,
     val daySchedule: DayScheduleSummary,
     val weather: WeatherSnapshot,
+    val briefDateFull: String,
+    val briefDateShort: String,
+    val openTodosCount: Int,
     val monthTitle: String,
+    val monthShortTitle: String,
     val monthMatrix: String,
+    val monthCompactMatrix: String,
+    val monthNarrowMatrix: String,
+    val monthMicroMatrix: String,
     val monthDaysLeft: Int,
     val quickLaunchShortcuts: List<QuickLaunchShortcut>,
     val focusTask: FocusTask,
@@ -79,6 +90,7 @@ data class DashboardSnapshot(
     val monthProgressPct: Int,
     val weekTitle: String,
     val weekStrip: String,
+    val weekStripVertical: String,
     val batteryPct: Int,
     val freeRamGb: String,
     val freeDiskGb: String,
@@ -98,6 +110,8 @@ data class DashboardSnapshot(
 
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale("ru"))
+private val briefDateFullFmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale("ru"))
+private val briefDateShortFmt = DateTimeFormatter.ofPattern("d MMM", Locale("ru"))
 private val monthYearFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
 private val weekDaysRu = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
@@ -107,6 +121,10 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
         val asciiShape = store.getAsciiShape()
+
+        val activeCounts = WidgetKind.entries.associateWith { kind ->
+            getActiveWidgetIds(context, kind).size
+        }
 
         val bs = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val lvl = bs?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 100
@@ -125,23 +143,37 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
         val countdownDeltaDays = DateParser.computeDaysFrom(today, target)
 
         val dow = today.dayOfWeek.value
-        val strip = weekDaysRu.mapIndexed { idx, label ->
+        val weekEntries = weekDaysRu.mapIndexed { idx, label ->
             if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
-        }.joinToString(" ")
+        }
+        val strip = weekEntries.joinToString(" ")
+        val stripVertical = weekEntries.joinToString("\n")
 
         val lessons = store.getLessons()
         val lessonUseCase = GetNextLessonUseCase()
+        val nextLesson = lessonUseCase(lessons, now)
         val monthMatrix = MonthMatrixFormatter.build(today)
         val habit = store.getCurrentHabit()
+        val allTodos = store.getTodos()
 
         DashboardSnapshot(
             themes = WidgetKind.entries.associateWith { store.getWidgetTheme(it) },
             presetCounts = WidgetKind.entries.associateWith { k -> allPresets.count { it.kind == k } },
-            nextLesson = lessonUseCase(lessons, now),
+            activeCounts = activeCounts,
+            totalPinnedWidgets = activeCounts.values.sum(),
+            nextLesson = nextLesson,
+            activeLessonProgress = (nextLesson.progressPercent / 100f).coerceIn(0f, 1f),
             daySchedule = lessonUseCase.getDaySchedule(lessons, now),
             weather = store.getWeather(),
+            briefDateFull = now.format(briefDateFullFmt).replaceFirstChar { it.uppercase() },
+            briefDateShort = now.format(briefDateShortFmt).trimEnd('.'),
+            openTodosCount = allTodos.count { !it.done },
             monthTitle = monthMatrix.monthTitle,
+            monthShortTitle = monthMatrix.shortMonthTitle,
             monthMatrix = monthMatrix.fullGrid,
+            monthCompactMatrix = monthMatrix.compactGrid,
+            monthNarrowMatrix = monthMatrix.narrowGrid,
+            monthMicroMatrix = monthMatrix.microGrid,
             monthDaysLeft = monthMatrix.daysLeft,
             quickLaunchShortcuts = store.getQuickLaunchShortcuts(),
             focusTask = store.getFocusTask(),
@@ -155,10 +187,11 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
             monthProgressPct = ((today.dayOfMonth * 100.0) / today.lengthOfMonth()).toInt().coerceIn(0, 100),
             weekTitle = today.format(monthYearFmt).replaceFirstChar { it.uppercase() },
             weekStrip = strip,
+            weekStripVertical = stripVertical,
             batteryPct = batteryPct,
             freeRamGb = freeRam,
             freeDiskGb = freeDisk,
-            todos = store.getTodos().take(3),
+            todos = allTodos.take(5),
             counterLabel = store.getQuickCounterLabel(),
             counterValue = store.getQuickCounterValue(),
             quote = store.getCurrentQuote(),
@@ -174,6 +207,7 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
     }
 
 fun providerClassFor(kind: WidgetKind): Class<out AppWidgetProvider> = when (kind) {
+    WidgetKind.SMART_BRIEF -> SmartBriefWidgetProvider::class.java
     WidgetKind.NEXT_LESSON -> NextLessonWidgetProvider::class.java
     WidgetKind.DAILY_SCHEDULE -> DailyScheduleWidgetProvider::class.java
     WidgetKind.WEATHER_MINIMAL -> WeatherWidgetProvider::class.java
@@ -209,6 +243,7 @@ fun getActiveWidgetIds(context: Context, kind: WidgetKind): IntArray = runCatchi
 fun refreshWidget(context: Context, kind: WidgetKind) {
     runCatching {
         when (kind) {
+            WidgetKind.SMART_BRIEF -> SmartBriefWidgetProvider.updateAll(context)
             WidgetKind.NEXT_LESSON -> NextLessonWidgetProvider.updateAll(context)
             WidgetKind.DAILY_SCHEDULE -> DailyScheduleWidgetProvider.updateAll(context)
             WidgetKind.WEATHER_MINIMAL -> WeatherWidgetProvider.updateAll(context)

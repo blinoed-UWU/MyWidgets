@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="MyWidgets v2.1.0 — Minimalist Android Widget Hub Banner">
+  <defs>
+    <linearGradient id="heroBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090C14"/>
+      <stop offset="52%" stop-color="#0E1321"/>
+      <stop offset="100%" stop-color="#090B12"/>
+    </linearGradient>
+    <radialGradient id="auroraRight" cx="82%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#5B7CFA" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#8B5CF6" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#090C14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="auroraLeft" cx="12%" cy="88%" r="45%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#090C14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5B7CFA"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="progressGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5B7CFA"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <pattern id="heroDots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#FFFFFF" fill-opacity="0.05"/>
+    </pattern>
+  </defs>
+
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace; }
+  </style>
+
+  <!-- Canvas & Atmospheric Layers -->
+  <rect x="0" y="0" width="1200" height="380" rx="24" fill="url(#heroBg)"/>
+  <rect x="0" y="0" width="1200" height="380" rx="24" fill="url(#auroraRight)"/>
+  <rect x="0" y="0" width="1200" height="380" rx="24" fill="url(#auroraLeft)"/>
+  <rect x="0" y="0" width="1200" height="380" rx="24" fill="url(#heroDots)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="378.5" rx="23.5" fill="none" stroke="#1E273D" stroke-width="1.5"/>
+
+  <!-- ==================== LEFT BRANDING COLUMN ==================== -->
+
+  <!-- Top Release Pill -->
+  <rect x="48" y="42" width="272" height="30" rx="15" fill="#121829" stroke="#263354" stroke-width="1"/>
+  <circle cx="66" cy="57" r="4" fill="#34D399"/>
+  <text x="79" y="61" class="mono" font-size="11.5" font-weight="600" letter-spacing="0.6" fill="#CBD5E1">RELEASE v2.1.0 · ANDROID 8–16</text>
+
+  <!-- Minimalist App Icon Mark -->
+  <rect x="48" y="92" width="52" height="52" rx="15" fill="url(#logoGrad)"/>
+  <rect x="57" y="101" width="19" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.95"/>
+  <rect x="80" y="101" width="11" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.55"/>
+  <rect x="57" y="119" width="11" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.55"/>
+  <rect x="72" y="119" width="19" height="16" rx="4" fill="#FFFFFF" fill-opacity="0.92"/>
+
+  <!-- Wordmark -->
+  <text x="116" y="131" class="sans" font-size="42" font-weight="800" letter-spacing="-0.8" fill="#F8FAFC">MyWidgets</text>
+
+  <!-- Subtitle & Value Prop -->
+  <text x="48" y="176" class="sans" font-size="17" font-weight="600" fill="#E2E8F0">Минималистичный хаб живых виджетов для Android</text>
+  <text x="48" y="202" class="sans" font-size="13.5" fill="#94A3B8">21 кастомизируемый виджет · 2D-движок 1×1–4×2 · Preset Studio · Python DSL</text>
+
+  <!-- 4 Feature Spec Pills -->
+  <rect x="48" y="228" width="112" height="34" rx="10" fill="#151C2F" stroke="#283559" stroke-width="1"/>
+  <circle cx="64" cy="245" r="3.5" fill="#7C96FF"/>
+  <text x="75" y="249" class="sans" font-size="12" font-weight="600" fill="#E2E8F0">21 Виджет</text>
+
+  <rect x="170" y="228" width="136" height="34" rx="10" fill="#131E26" stroke="#1E3B3B" stroke-width="1"/>
+  <circle cx="186" cy="245" r="3.5" fill="#34D399"/>
+  <text x="197" y="249" class="sans" font-size="12" font-weight="600" fill="#E2E8F0">120 FPS Compose</text>
+
+  <rect x="316" y="228" width="112" height="34" rx="10" fill="#141C2B" stroke="#26344D" stroke-width="1"/>
+  <circle cx="332" cy="245" r="3.5" fill="#38BDF8"/>
+  <text x="343" y="249" class="sans" font-size="12" font-weight="600" fill="#E2E8F0">API 26–35</text>
+
+  <rect x="438" y="228" width="126" height="34" rx="10" fill="#19162B" stroke="#312954" stroke-width="1"/>
+  <circle cx="454" cy="245" r="3.5" fill="#A78BFA"/>
+  <text x="465" y="249" class="sans" font-size="12" font-weight="600" fill="#E2E8F0">~1.2 МБ R8</text>
+
+  <!-- Bottom Meta Strip -->
+  <line x1="48" y1="292" x2="600" y2="292" stroke="#1B2236" stroke-width="1"/>
+  <text x="48" y="320" class="sans" font-size="12" fill="#64748B">Авто / Светлая / Тёмная / Блюр   ·   Open-Meteo   ·   Расписание .ics   ·   GitHub OTA</text>
+  <text x="48" y="340" class="mono" font-size="11" fill="#475569">Kotlin 2.0 · Material 3 · Zero Ads · Zero Tracking · MIT License</text>
+
+  <!-- ==================== RIGHT BENTO WIDGET GRID ==================== -->
+
+  <!-- Widget 1 (Top 4x1): SMART_BRIEF — Сводка дня (NEW in v2.1) -->
+  <rect x="646" y="42" width="506" height="84" rx="20" fill="#16161A" stroke="#2D354C" stroke-width="1.2"/>
+  <text x="666" y="67" class="sans" font-size="10" font-weight="700" letter-spacing="1.4" fill="#819BFF">СВОДКА ДНЯ · NEW v2.1</text>
+  <rect x="1010" y="52" width="124" height="24" rx="12" fill="#34D399" fill-opacity="0.14" stroke="#34D399" stroke-opacity="0.35" stroke-width="1"/>
+  <text x="1072" y="68" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#6EE7B7">+12° ☀ · 85%</text>
+  <text x="666" y="96" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Физика · каб. 206</text>
+  <text x="826" y="96" class="mono" font-size="12.5" fill="#94A3B8">09:25–10:10</text>
+  <text x="1134" y="96" text-anchor="end" class="sans" font-size="12" fill="#60A5FA">До конца: 18м · 2 задачи</text>
+  <rect x="666" y="109" width="468" height="5" rx="2.5" fill="#252836"/>
+  <rect x="666" y="109" width="290" height="5" rx="2.5" fill="url(#progressGrad)"/>
+
+  <!-- Widget 2 (Mid Left): Minimal Clock -->
+  <rect x="646" y="140" width="245" height="92" rx="20" fill="#16161A" stroke="#2A2E3D" stroke-width="1.2"/>
+  <text x="666" y="191" class="mono" font-size="34" font-weight="700" fill="#F8FAFC">14:25</text>
+  <rect x="822" y="156" width="52" height="22" rx="11" fill="#5B7CFA" fill-opacity="0.2"/>
+  <text x="848" y="171" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#8EA7FF">AUTO</text>
+  <text x="666" y="216" class="sans" font-size="12" fill="#94A3B8">Четверг, 17 декабря</text>
+
+  <!-- Widget 3 (Mid Right): Month Dot Matrix -->
+  <rect x="907" y="140" width="245" height="92" rx="20" fill="#16161A" stroke="#2A2E3D" stroke-width="1.2"/>
+  <text x="927" y="164" class="sans" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#94A3B8">ДЕКАБРЬ</text>
+  <text x="1132" y="164" text-anchor="end" class="mono" font-size="10.5" fill="#64748B">ост. 14 дн.</text>
+  <!-- Dot Matrix Row 1 (11 dots) -->
+  <circle cx="932" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="952" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="972" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="992" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1012" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1032" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1052" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1072" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1092" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1112" cy="184" r="4" fill="#5B7CFA"/>
+  <circle cx="1132" cy="184" r="4" fill="#5B7CFA"/>
+  <!-- Dot Matrix Row 2 (11 dots, 17th highlighted) -->
+  <circle cx="932" cy="202" r="4" fill="#5B7CFA"/>
+  <circle cx="952" cy="202" r="4" fill="#5B7CFA"/>
+  <circle cx="972" cy="202" r="4" fill="#5B7CFA"/>
+  <circle cx="992" cy="202" r="4" fill="#5B7CFA"/>
+  <circle cx="1012" cy="202" r="4" fill="#5B7CFA"/>
+  <circle cx="1032" cy="202" r="5" fill="#FFFFFF" stroke="#5B7CFA" stroke-width="2"/>
+  <circle cx="1052" cy="202" r="4" fill="#2A3142"/>
+  <circle cx="1072" cy="202" r="4" fill="#2A3142"/>
+  <circle cx="1092" cy="202" r="4" fill="#2A3142"/>
+  <circle cx="1112" cy="202" r="4" fill="#2A3142"/>
+  <circle cx="1132" cy="202" r="4" fill="#2A3142"/>
+  <!-- Dot Matrix Row 3 (9 dots) -->
+  <circle cx="932" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="952" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="972" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="992" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="1012" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="1032" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="1052" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="1072" cy="218" r="4" fill="#2A3142"/>
+  <circle cx="1092" cy="218" r="4" fill="#2A3142"/>
+
+  <!-- Widget 4 (Bottom Left): Python DSL Widget -->
+  <rect x="646" y="246" width="245" height="92" rx="20" fill="#16161A" stroke="#2A2E3D" stroke-width="1.2"/>
+  <text x="666" y="270" class="sans" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#34D399">PYTHON STUDIO</text>
+  <rect x="838" y="256" width="36" height="20" rx="10" fill="#34D399" fill-opacity="0.16"/>
+  <text x="856" y="270" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#6EE7B7">PY</text>
+  <text x="666" y="297" class="mono" font-size="10.8" fill="#E2E8F0">title = f"{weekday} · {time}"</text>
+  <text x="666" y="319" class="sans" font-size="12" fill="#94A3B8">Москва +12° · День: 60%</text>
+
+  <!-- Widget 5 (Bottom Right): Focus Timer -->
+  <rect x="907" y="246" width="245" height="92" rx="20" fill="#16161A" stroke="#2A2E3D" stroke-width="1.2"/>
+  <text x="927" y="270" class="sans" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#A78BFA">ФОКУС-ТАЙМЕР</text>
+  <text x="1132" y="270" text-anchor="end" class="mono" font-size="10.5" fill="#64748B">25м · #3</text>
+  <text x="927" y="305" class="mono" font-size="25" font-weight="700" fill="#F8FAFC">18:42</text>
+  <rect x="1062" y="284" width="70" height="26" rx="13" fill="#5B7CFA" fill-opacity="0.22" stroke="#5B7CFA" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="1097" y="301" text-anchor="middle" class="sans" font-size="11.5" font-weight="700" fill="#CBD5FF">Пауза</text>
+  <rect x="927" y="320" width="205" height="5" rx="2.5" fill="#252836"/>
+  <rect x="927" y="320" width="142" height="5" rx="2.5" fill="#A78BFA"/>
+</svg>

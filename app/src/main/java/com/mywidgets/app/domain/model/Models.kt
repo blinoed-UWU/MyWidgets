@@ -22,7 +22,8 @@ enum class WidgetTheme(val id: String, val label: String) {
 }
 
 enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
-    NEXT_LESSON("next_lesson", "Следующий урок", "Урок, кабинет, время, следующий урок и остаток"),
+    SMART_BRIEF("smart_brief", "Сводка дня", "Дата, урок, погода, задачи и заряд в одном живом виджете"),
+    NEXT_LESSON("next_lesson", "Следующий урок", "Урок, кабинет, время, прогресс урока и остаток"),
     DAILY_SCHEDULE("daily_schedule", "Расписание на день", "Все уроки дня со временем, кабинетами и текущим уроком"),
     WEATHER_MINIMAL("weather_minimal", "Погода без шума", "Температура, ощущения, ветер и город без лишней графики"),
     MONTH_DOT_MATRIX("month_dot_matrix", "Матрица месяца", "Точечная сетка дней месяца в стиле минимализма"),
@@ -33,7 +34,7 @@ enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     WEEK_STRIP("week_strip", "Недельная полоса", "Компактная полоса дней недели с текущим днём"),
     YEAR_PROGRESS("year_progress", "Прогресс года", "Сколько процентов года и месяца уже прошло"),
     DEVICE_STATS("device_stats", "Состояние устройства", "Заряд батареи, свободная ОЗУ и память"),
-    TODO_CHECKLIST("todo_checklist", "Чеклист дня", "До 3 задач с отметкой прямо на рабочем столе"),
+    TODO_CHECKLIST("todo_checklist", "Чеклист дня", "До 5 задач с отметкой прямо на рабочем столе"),
     QUICK_COUNTER("quick_counter", "Быстрый счётчик", "Счётчик воды, подходов или страниц (+ / - / сброс)"),
     QUOTE_CALM("quote_calm", "Фокус и вдохновение", "Короткие мысли и напоминание о дыхании"),
     DAY_PROGRESS("day_progress", "Прогресс дня", "Сколько процентов дня прошло, дата и заряд батареи"),
@@ -103,7 +104,9 @@ data class NextLessonSummary(
     val isCurrent: Boolean,
     val statusText: String,
     val remainingCount: Int,
-    val dayLabel: String
+    val dayLabel: String,
+    val shortStatusText: String = statusText,
+    val progressPercent: Int = 0
 )
 
 data class DayScheduleSummary(
@@ -160,6 +163,13 @@ data class FocusTimerState(
         } else {
             remainingSeconds.coerceAtLeast(0)
         }
+
+    fun progressPercent(nowEpochMs: Long = System.currentTimeMillis()): Int {
+        val total = durationSeconds.coerceAtLeast(1)
+        val rem = computeRemainingSeconds(nowEpochMs).coerceIn(0, total)
+        val elapsed = (total - rem).coerceAtLeast(0)
+        return ((elapsed * 100.0) / total).toInt().coerceIn(0, 100)
+    }
 }
 
 data class WeatherSnapshot(

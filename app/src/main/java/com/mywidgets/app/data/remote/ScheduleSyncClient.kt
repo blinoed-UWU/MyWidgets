@@ -1,5 +1,6 @@
 package com.mywidgets.app.data.remote
 
+import com.mywidgets.app.BuildConfig
 import com.mywidgets.app.domain.model.Lesson
 import com.mywidgets.app.domain.usecase.DateParser
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ class ScheduleSyncClient {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "MyWidgets/2.0")
+                setRequestProperty("User-Agent", "MyWidgets/${BuildConfig.VERSION_NAME}")
             }
             try {
                 val code = conn.responseCode
