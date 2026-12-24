@@ -9,6 +9,7 @@ import com.mywidgets.app.domain.model.Lesson
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.model.WidgetSizeClassifier
+import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
@@ -410,5 +411,20 @@ class DomainAndParsersTest {
         assertEquals(45, FocusTimerWidgetProvider.nextDurationMinutes(25))
         assertEquals(60, FocusTimerWidgetProvider.nextDurationMinutes(45))
         assertEquals(5, FocusTimerWidgetProvider.nextDurationMinutes(60))
+    }
+
+    // 9. WidgetTheme catalog includes OLED Black, Frosted Glass ("blur" compat) & Liquid Glass
+    @Test
+    fun widgetThemes_includeOledFrostedAndLiquidGlassWithBackwardCompat() {
+        val ids = WidgetTheme.entries.map { it.id }
+        assertEquals(listOf("auto", "light", "dark", "oled", "blur", "liquid_glass"), ids)
+        assertEquals(WidgetTheme.OLED, WidgetTheme.fromId("oled"))
+        assertEquals(WidgetTheme.BLUR, WidgetTheme.fromId("blur"))
+        assertEquals(WidgetTheme.LIQUID_GLASS, WidgetTheme.fromId("liquid_glass"))
+        assertEquals(WidgetTheme.AUTO, WidgetTheme.fromId("unknown_theme"))
+        assertEquals(WidgetTheme.AUTO, WidgetTheme.fromId(null))
+        assertEquals("Чёрный", WidgetTheme.OLED.label)
+        assertEquals("Матовое стекло", WidgetTheme.BLUR.label)
+        assertEquals("Liquid Glass", WidgetTheme.LIQUID_GLASS.label)
     }
 }

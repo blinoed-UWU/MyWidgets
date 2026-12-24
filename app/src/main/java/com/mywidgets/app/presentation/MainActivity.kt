@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -75,6 +77,8 @@ import com.mywidgets.app.data.remote.ReleaseInfo
 import com.mywidgets.app.data.service.AppVisibility
 import com.mywidgets.app.data.service.WidgetEngineService
 import com.mywidgets.app.domain.model.AppThemeMode
+import com.mywidgets.app.domain.model.WidgetKind
+import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.presentation.screens.PythonStudioScreen
 import com.mywidgets.app.presentation.screens.ScheduleScreen
 import com.mywidgets.app.presentation.screens.WidgetsHomeScreen
@@ -447,6 +451,22 @@ private fun SettingsAndBackupDialog(
                             selected = appThemeMode == mode,
                             onClick = { onSetAppTheme(mode) },
                             label = { Text(mode.label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+
+                Text("Применить тему ко всем ${WidgetKind.entries.size} виджетам", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(WidgetTheme.entries, key = { it.id }) { wt ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                WidgetKind.entries.forEach { kind -> store.setWidgetTheme(kind, wt) }
+                                refreshAllWidgets(context)
+                                onBackupImported()
+                                Toast.makeText(context, "Всем виджетам задана тема: ${wt.label}", Toast.LENGTH_SHORT).show()
+                            },
+                            label = { Text(wt.label, fontSize = 12.sp) }
                         )
                     }
                 }

@@ -14,7 +14,9 @@ enum class WidgetTheme(val id: String, val label: String) {
     AUTO("auto", "Авто"),
     LIGHT("light", "Светлая"),
     DARK("dark", "Тёмная"),
-    BLUR("blur", "Блюр");
+    OLED("oled", "Чёрный"),
+    BLUR("blur", "Матовое стекло"),
+    LIQUID_GLASS("liquid_glass", "Liquid Glass");
 
     companion object {
         fun fromId(id: String?): WidgetTheme = entries.find { it.id == id } ?: AUTO

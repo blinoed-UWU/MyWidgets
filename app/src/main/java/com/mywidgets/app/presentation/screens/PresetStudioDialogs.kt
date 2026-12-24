@@ -135,19 +135,30 @@ private data class StarterPalette(
 
 private val STARTER_PALETTES = listOf(
     StarterPalette(
-        id = "oled_noir",
-        name = "OLED Noir",
-        baseTheme = WidgetTheme.DARK,
-        bgHex = "#0A0B0F",
-        primaryHex = "#F8FAFC",
-        secondaryHex = "#94A3B8",
-        accentHex = "#6E8EFF",
-        previewDotBg = Color(0xFF0A0B0F),
-        previewDotAccent = Color(0xFF6E8EFF)
+        id = "oled_black",
+        name = "Чёрный OLED",
+        baseTheme = WidgetTheme.OLED,
+        bgHex = "#000000",
+        primaryHex = "#FFFFFF",
+        secondaryHex = "#B0B0B6",
+        accentHex = "#FFFFFF",
+        previewDotBg = Color(0xFF000000),
+        previewDotAccent = Color(0xFFFFFFFF)
+    ),
+    StarterPalette(
+        id = "liquid_glass",
+        name = "Liquid Glass",
+        baseTheme = WidgetTheme.LIQUID_GLASS,
+        bgHex = "",
+        primaryHex = "",
+        secondaryHex = "",
+        accentHex = "#2997FF",
+        previewDotBg = Color(0xFFDBEAFE),
+        previewDotAccent = Color(0xFF2997FF)
     ),
     StarterPalette(
         id = "frosted_glass",
-        name = "Frosted Glass",
+        name = "Матовое стекло",
         baseTheme = WidgetTheme.BLUR,
         bgHex = "",
         primaryHex = "",
@@ -181,12 +192,12 @@ private val STARTER_PALETTES = listOf(
     StarterPalette(
         id = "nothing_red",
         name = "Nothing Red",
-        baseTheme = WidgetTheme.DARK,
-        bgHex = "#111214",
-        primaryHex = "#FAFAFA",
+        baseTheme = WidgetTheme.OLED,
+        bgHex = "#000000",
+        primaryHex = "#FFFFFF",
         secondaryHex = "#9CA3AF",
         accentHex = "#D71921",
-        previewDotBg = Color(0xFF111214),
+        previewDotBg = Color(0xFF000000),
         previewDotAccent = Color(0xFFD71921)
     )
 )

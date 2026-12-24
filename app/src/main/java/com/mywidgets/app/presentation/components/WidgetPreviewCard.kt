@@ -72,8 +72,14 @@ private val PillShape = RoundedCornerShape(10.dp)
 private val MicroPillShape = RoundedCornerShape(7.dp)
 private val ProgressShape = RoundedCornerShape(999.dp)
 
-private val BlurLightBrush = Brush.linearGradient(listOf(Color(0xC8FFFFFF), Color(0x90DCE5F8)))
-private val BlurDarkBrush = Brush.linearGradient(listOf(Color(0xC8181C28), Color(0x98252E46)))
+private val BlurLightBrush = Brush.linearGradient(listOf(Color(0xDAFFFFFF), Color(0xACE6ECF8), Color(0xCCF4F7FC)))
+private val BlurDarkBrush = Brush.linearGradient(listOf(Color(0xDA141720), Color(0xB81C2130)))
+private val LiquidLightBrush = Brush.linearGradient(listOf(Color(0xB8ECF4FF), Color(0x78FFFFFF), Color(0xA6DBEAFE)))
+private val LiquidDarkBrush = Brush.linearGradient(listOf(Color(0xBA101624), Color(0x8A1B253A), Color(0xB00D1320)))
+private val LiquidLightBorderBrush = Brush.linearGradient(listOf(Color(0xF5FFFFFF), Color(0x6693C5FD), Color(0xD8FFFFFF)))
+private val LiquidDarkBorderBrush = Brush.linearGradient(listOf(Color(0x99FFFFFF), Color(0x4060A5FA), Color(0x70FFFFFF)))
+private val LiquidLightGleam = Brush.verticalGradient(listOf(Color(0x88FFFFFF), Color(0x00FFFFFF)))
+private val LiquidDarkGleam = Brush.verticalGradient(listOf(Color(0x42FFFFFF), Color(0x00FFFFFF)))
 
 private val LightBgModifier = Modifier
     .background(Color.White, CardShape)
@@ -84,13 +90,26 @@ private val DarkBgModifier = Modifier
     .background(Color(0xFF16161A), CardShape)
     .border(1.dp, Color(0x28FFFFFF), CardShape)
 
+// Aligned with res/drawable/widget_bg_oled.xml (#000000)
+private val OledBgModifier = Modifier
+    .background(Color.Black, CardShape)
+    .border(0.8.dp, Color(0x24FFFFFF), CardShape)
+
 private val BlurLightBgModifier = Modifier
     .background(BlurLightBrush, CardShape)
-    .border(1.dp, Color(0xBBFFFFFF), CardShape)
+    .border(1.2.dp, Color(0xCCFFFFFF), CardShape)
 
 private val BlurDarkBgModifier = Modifier
     .background(BlurDarkBrush, CardShape)
-    .border(1.dp, Color(0x40FFFFFF), CardShape)
+    .border(1.2.dp, Color(0x38FFFFFF), CardShape)
+
+private val LiquidLightBgModifier = Modifier
+    .background(LiquidLightBrush, CardShape)
+    .border(1.4.dp, LiquidLightBorderBrush, CardShape)
+
+private val LiquidDarkBgModifier = Modifier
+    .background(LiquidDarkBrush, CardShape)
+    .border(1.3.dp, LiquidDarkBorderBrush, CardShape)
 
 private val PhotoScrimDark = Color(0x66000000)
 private val PhotoScrimLight = Color(0x52FFFFFF)
@@ -150,6 +169,7 @@ fun WidgetThemePreviewCard(
         border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
+
         Column(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -216,8 +236,8 @@ private fun WidgetSurfaceTile(
 
     val useDarkPalette = when {
         customBg != null -> customBg.luminance() < 0.5f
-        resolvedTheme == WidgetTheme.DARK -> true
-        resolvedTheme == WidgetTheme.BLUR && systemDark -> true
+        resolvedTheme == WidgetTheme.DARK || resolvedTheme == WidgetTheme.OLED -> true
+        (resolvedTheme == WidgetTheme.BLUR || resolvedTheme == WidgetTheme.LIQUID_GLASS) && systemDark -> true
         else -> false
     }
 
@@ -234,21 +254,42 @@ private fun WidgetSurfaceTile(
             .border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, CardShape)
         resolvedTheme == WidgetTheme.LIGHT -> LightBgModifier
         resolvedTheme == WidgetTheme.DARK -> DarkBgModifier
+        resolvedTheme == WidgetTheme.OLED -> OledBgModifier
+        resolvedTheme == WidgetTheme.LIQUID_GLASS -> if (systemDark) LiquidDarkBgModifier else LiquidLightBgModifier
         systemDark -> BlurDarkBgModifier
         else -> BlurLightBgModifier
     }
 
-    val primaryColor = remember(preset.primaryTextColorHex, useDarkPalette) {
+    val isOled = resolvedTheme == WidgetTheme.OLED && customBg == null && photoBitmap == null
+    val isLiquidGlass = resolvedTheme == WidgetTheme.LIQUID_GLASS && customBg == null && photoBitmap == null
+
+    val primaryColor = remember(preset.primaryTextColorHex, useDarkPalette, isOled) {
         parseComposeColor(preset.primaryTextColorHex)
-            ?: if (useDarkPalette) Color(0xFFF9FAFB) else Color(0xFF111827)
+            ?: when {
+                isOled -> Color.White
+                useDarkPalette -> Color(0xFFF9FAFB)
+                else -> Color(0xFF111827)
+            }
     }
-    val secondaryColor = remember(preset.secondaryTextColorHex, useDarkPalette) {
+    val secondaryColor = remember(preset.secondaryTextColorHex, useDarkPalette, isOled, isLiquidGlass) {
         parseComposeColor(preset.secondaryTextColorHex)
-            ?: if (useDarkPalette) Color(0xFF9CA3AF) else Color(0xFF4B5563)
+            ?: when {
+                isOled -> Color(0xFFB0B0B6)
+                isLiquidGlass && useDarkPalette -> Color(0xFFD1D9E6)
+                isLiquidGlass -> Color(0xFF28344A)
+                useDarkPalette -> Color(0xFF9CA3AF)
+                else -> Color(0xFF4B5563)
+            }
     }
-    val accentColor = remember(preset.accentColorHex, useDarkPalette) {
+    val accentColor = remember(preset.accentColorHex, useDarkPalette, isOled, isLiquidGlass) {
         parseComposeColor(preset.accentColorHex)
-            ?: if (useDarkPalette) Color(0xFF818CF8) else Color(0xFF3B5BDB)
+            ?: when {
+                isOled -> Color.White
+                isLiquidGlass && useDarkPalette -> Color(0xFF5AC8FA)
+                isLiquidGlass -> Color(0xFF0066CC)
+                useDarkPalette -> Color(0xFF818CF8)
+                else -> Color(0xFF3B5BDB)
+            }
     }
 
     val padH = when (previewSize) {
@@ -277,6 +318,16 @@ private fun WidgetSurfaceTile(
                 ?: if (useDarkPalette) PhotoScrimDark else PhotoScrimLight
             Box(modifier = Modifier.matchParentSize().background(scrim))
         }
+
+        if (isLiquidGlass) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .background(if (systemDark) LiquidDarkGleam else LiquidLightGleam)
+            )
+        }
+
 
         Column(
             modifier = Modifier
@@ -699,7 +750,8 @@ private fun WidgetPreviewBody(
                     }
                 }
                 is1x2 -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                         apps.take(4).forEach { s ->
                             Box(
                                 modifier = Modifier
@@ -905,7 +957,8 @@ private fun WidgetPreviewBody(
                 }
                 is4x1 -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
+
+        Column(modifier = Modifier.weight(1f)) {
                             Text(snapshot.counterLabel, fontSize = 11.sp, color = secondaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${snapshot.counterValue}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = primaryColor, style = tnum)
                         }
@@ -962,7 +1015,8 @@ private fun WidgetPreviewBody(
                 }
                 is4x1 -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
+
+        Column(modifier = Modifier.weight(1f)) {
                             Text(snapshot.habit.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(statusStr, fontSize = 11.sp, color = secondaryColor)
                         }
@@ -981,7 +1035,8 @@ private fun WidgetPreviewBody(
             val daysLabel = CountdownWidgetProvider.formatDaysLabel(snapshot.countdownDeltaDays)
             if (is4x1) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
+
+        Column(modifier = Modifier.weight(1f)) {
                         Text(snapshot.countdown.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(snapshot.countdown.targetDateIso, fontSize = 10.sp, color = secondaryColor, style = tnum)
                     }

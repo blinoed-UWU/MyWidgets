@@ -184,37 +184,64 @@ object WidgetThemeHelper {
         return if (isSystemNightMode(context)) WidgetTheme.DARK else WidgetTheme.LIGHT
     }
 
+    private val hexColorCache = LruCache<String, Int>(64)
+
+    private val PALETTE_LIGHT = Palette(
+        backgroundRes = R.drawable.widget_bg_light,
+        primaryTextColor = Color.parseColor("#111827"),
+        secondaryTextColor = Color.parseColor("#6B7280"),
+        accentTextColor = Color.parseColor("#4C6EF5")
+    )
+
+    private val PALETTE_DARK = Palette(
+        backgroundRes = R.drawable.widget_bg_dark,
+        primaryTextColor = Color.parseColor("#F9FAFB"),
+        secondaryTextColor = Color.parseColor("#9CA3AF"),
+        accentTextColor = Color.parseColor("#818CF8")
+    )
+
+    private val PALETTE_OLED = Palette(
+        backgroundRes = R.drawable.widget_bg_oled,
+        primaryTextColor = Color.WHITE,
+        secondaryTextColor = Color.parseColor("#B0B0B6"),
+        accentTextColor = Color.WHITE
+    )
+
+    private val PALETTE_BLUR_LIGHT = Palette(
+        backgroundRes = R.drawable.widget_bg_blur,
+        primaryTextColor = Color.parseColor("#0F172A"),
+        secondaryTextColor = Color.parseColor("#334155"),
+        accentTextColor = Color.parseColor("#3B5BDB")
+    )
+
+    private val PALETTE_BLUR_DARK = Palette(
+        backgroundRes = R.drawable.widget_bg_blur_dark,
+        primaryTextColor = Color.parseColor("#F8FAFC"),
+        secondaryTextColor = Color.parseColor("#CBD5E1"),
+        accentTextColor = Color.parseColor("#A5B4FC")
+    )
+
+    private val PALETTE_LIQUID_LIGHT = Palette(
+        backgroundRes = R.drawable.widget_bg_liquid_glass,
+        primaryTextColor = Color.parseColor("#0A0F1C"),
+        secondaryTextColor = Color.parseColor("#28344A"),
+        accentTextColor = Color.parseColor("#0066CC")
+    )
+
+    private val PALETTE_LIQUID_DARK = Palette(
+        backgroundRes = R.drawable.widget_bg_liquid_glass_dark,
+        primaryTextColor = Color.WHITE,
+        secondaryTextColor = Color.parseColor("#D1D9E6"),
+        accentTextColor = Color.parseColor("#5AC8FA")
+    )
+
     fun paletteFor(context: Context, theme: WidgetTheme): Palette =
         when (resolveTheme(context, theme)) {
-            WidgetTheme.LIGHT -> Palette(
-                backgroundRes = R.drawable.widget_bg_light,
-                primaryTextColor = Color.parseColor("#111827"),
-                secondaryTextColor = Color.parseColor("#6B7280"),
-                accentTextColor = Color.parseColor("#4C6EF5")
-            )
-            WidgetTheme.DARK, WidgetTheme.AUTO -> Palette(
-                backgroundRes = R.drawable.widget_bg_dark,
-                primaryTextColor = Color.parseColor("#F9FAFB"),
-                secondaryTextColor = Color.parseColor("#9CA3AF"),
-                accentTextColor = Color.parseColor("#818CF8")
-            )
-            WidgetTheme.BLUR -> {
-                if (isSystemNightMode(context)) {
-                    Palette(
-                        backgroundRes = R.drawable.widget_bg_blur_dark,
-                        primaryTextColor = Color.parseColor("#F8FAFC"),
-                        secondaryTextColor = Color.parseColor("#CBD5E1"),
-                        accentTextColor = Color.parseColor("#A5B4FC")
-                    )
-                } else {
-                    Palette(
-                        backgroundRes = R.drawable.widget_bg_blur,
-                        primaryTextColor = Color.parseColor("#0F172A"),
-                        secondaryTextColor = Color.parseColor("#334155"),
-                        accentTextColor = Color.parseColor("#4338CA")
-                    )
-                }
-            }
+            WidgetTheme.LIGHT -> PALETTE_LIGHT
+            WidgetTheme.DARK, WidgetTheme.AUTO -> PALETTE_DARK
+            WidgetTheme.OLED -> PALETTE_OLED
+            WidgetTheme.BLUR -> if (isSystemNightMode(context)) PALETTE_BLUR_DARK else PALETTE_BLUR_LIGHT
+            WidgetTheme.LIQUID_GLASS -> if (isSystemNightMode(context)) PALETTE_LIQUID_DARK else PALETTE_LIQUID_LIGHT
         }
 
     fun applyPreset(
@@ -306,7 +333,14 @@ object WidgetThemeHelper {
     private fun parseHex(hex: String?): Int? {
         if (hex.isNullOrBlank()) return null
         val normalized = if (hex.startsWith("#")) hex.trim() else "#${hex.trim()}"
-        return runCatching { Color.parseColor(normalized) }.getOrNull()
+        synchronized(hexColorCache) {
+            hexColorCache.get(normalized)?.let { return it }
+        }
+        val parsed = runCatching { Color.parseColor(normalized) }.getOrNull() ?: return null
+        synchronized(hexColorCache) {
+            hexColorCache.put(normalized, parsed)
+        }
+        return parsed
     }
 
     private fun getOrCreateSolidRoundedBitmap(color: Int, widthDp: Int, heightDp: Int): Bitmap {

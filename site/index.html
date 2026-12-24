@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyWidgets — Минималистичные виджеты для Android</title>
+  <meta name="description" content="MyWidgets v2.2.0 — 21 живой виджет для Android 8–16 с темами Чёрный OLED, Матовое стекло и Liquid Glass, 2D-масштабированием, студией пресетов и Python-скриптами." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="MyWidgets — Виджеты, которые выглядят как часть системы" />
+  <meta property="og:description" content="21 виджет, Чёрный OLED, Матовое стекло, Liquid Glass, интерактивный симулятор и живой Python DSL." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000000'/%3E%3Crect x='14' y='14' width='16' height='16' rx='4' fill='%23FFFFFF'/%3E%3Crect x='34' y='14' width='16' height='16' rx='4' fill='%23FFFFFF' fill-opacity='.42'/%3E%3Crect x='14' y='34' width='16' height='16' rx='4' fill='%23FFFFFF' fill-opacity='.42'/%3E%3Crect x='34' y='34' width='16' height='16' rx='4' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Apple-style translucent navigation -->
+  <header class="site-nav" id="site-nav">
+    <div class="nav-inner">
+      <a href="#top" class="nav-brand" aria-label="MyWidgets">
+        <svg class="brand-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="9" height="9" rx="2.5" fill="currentColor" />
+          <rect x="13" y="2" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.4" />
+          <rect x="2" y="13" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.4" />
+          <rect x="13" y="13" width="9" height="9" rx="2.5" fill="currentColor" />
+        </svg>
+        <span>MyWidgets</span>
+      </a>
+      <nav class="nav-links" aria-label="Разделы">
+        <a href="#sandbox">Виджеты</a>
+        <a href="#materials">Стекло и чёрный</a>
+        <a href="#simulator">Попробовать GUI</a>
+        <a href="#gallery">Фото</a>
+        <a href="#specs">Под капотом</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/blinoed-UWU/MyWidgets" class="nav-gh" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" class="nav-cta" target="_blank" rel="noopener">Скачать v2.2</a>
+      </div>
+      <button class="nav-burger" id="nav-burger" type="button" aria-label="Открыть меню" aria-expanded="false">
+        <span></span><span></span>
+      </button>
+    </div>
+    <div class="nav-drawer" id="nav-drawer" hidden>
+      <a href="#sandbox">Виджеты</a>
+      <a href="#materials">Стекло и чёрный</a>
+      <a href="#simulator">Попробовать GUI</a>
+      <a href="#gallery">Фото приложения</a>
+      <a href="#specs">Под капотом</a>
+      <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK v2.2.0</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- 1. HERO: Live optical glass stage over Alpine Dusk -->
+    <section class="hero" aria-label="Главный экран">
+      <div class="hero-backdrop" id="hero-backdrop" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div class="hero-copy reveal">
+          <p class="hero-kicker">Android 8–16 · Версия 2.2</p>
+          <h1 class="hero-title">Виджеты,<br />которые дышат<br />вместе с экраном.</h1>
+          <p class="hero-lead">21 живой виджет без рекламы и лишнего шума. Чистый чёрный OLED, мягкое матовое стекло и оптический Liquid Glass — всё можно потрогать прямо здесь.</p>
+          <div class="hero-buttons">
+            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK · 1.4 МБ</a>
+            <a class="btn-secondary" href="#simulator">Открыть симулятор GUI</a>
+          </div>
+          <div class="hero-theme-switch" role="group" aria-label="Тема витрины">
+            <span class="switch-caption">Стиль витрины:</span>
+            <div class="seg-track" id="hero-theme-track">
+              <div class="seg-thumb" aria-hidden="true"></div>
+              <button type="button" class="seg-btn is-active" data-hero-theme="liquid_glass">Liquid Glass</button>
+              <button type="button" class="seg-btn" data-hero-theme="blur">Матовое стекло</button>
+              <button type="button" class="seg-btn" data-hero-theme="oled">Чёрный</button>
+              <button type="button" class="seg-btn" data-hero-theme="light">Светлая</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage" id="hero-stage" aria-label="Интерактивные виджеты на экране">
+          <div class="hero-widget-slot slot-main" data-hero-kind="smart_brief" data-hero-size="4x2"></div>
+          <div class="hero-widget-row">
+            <div class="hero-widget-slot slot-left" data-hero-kind="ascii_shape" data-hero-size="2x2"></div>
+            <div class="hero-widget-slot slot-right" data-hero-kind="focus_timer" data-hero-size="2x2"></div>
+          </div>
+          <div class="hero-widget-slot slot-strip" data-hero-kind="next_lesson" data-hero-size="4x1"></div>
+          <p class="stage-hint">Нажмите на кость, чтобы бросить её, или запустите фокус-таймер.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. INTERACTIVE SANDBOX: All 21 widgets, 6 themes, 5 2D sizes, 4 wallpapers -->
+    <section class="section section-light" id="sandbox">
+      <div class="section-inner">
+        <div class="section-head reveal">
+          <h2>Потапайте все 21 виджет.</h2>
+          <p>Переключайте любую из 6 тем, меняйте сетку с 4×2 до 1×1, 4×1 и 1×2 — ни один важный текст не пропадает. Все данные синхронизируются с симулятором телефона ниже.</p>
+        </div>
+
+        <div class="sandbox-controls reveal">
+          <div class="control-group">
+            <span class="control-label">Тема виджетов</span>
+            <div class="seg-track seg-scroll" id="sandbox-theme-track" role="tablist" aria-label="Тема виджетов">
+              <div class="seg-thumb" aria-hidden="true"></div>
+              <button type="button" class="seg-btn" data-theme="auto">Авто</button>
+              <button type="button" class="seg-btn" data-theme="light">Светлая</button>
+              <button type="button" class="seg-btn" data-theme="dark">Тёмная</button>
+              <button type="button" class="seg-btn is-active" data-theme="oled">Чёрный</button>
+              <button type="button" class="seg-btn" data-theme="blur">Матовое стекло</button>
+              <button type="button" class="seg-btn" data-theme="liquid_glass">Liquid Glass</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-group">
+              <span class="control-label">Размер сетки</span>
+              <div class="seg-track" id="sandbox-size-track" role="tablist" aria-label="Размер сетки">
+                <div class="seg-thumb" aria-hidden="true"></div>
+                <button type="button" class="seg-btn is-active" data-size="4x2">4×2</button>
+                <button type="button" class="seg-btn" data-size="2x2">2×2</button>
+                <button type="button" class="seg-btn" data-size="4x1">4×1</button>
+                <button type="button" class="seg-btn" data-size="1x2">1×2</button>
+                <button type="button" class="seg-btn" data-size="1x1">1×1</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">Обои стола</span>
+              <div class="wallpaper-dots" id="wallpaper-picker" role="group" aria-label="Обои">
+                <button type="button" class="wp-dot is-active" data-wp="titanium" aria-label="Титан и сумерки" title="Титан и сумерки"></button>
+                <button type="button" class="wp-dot" data-wp="alpine" aria-label="Альпийский рассвет" title="Альпийский рассвет"></button>
+                <button type="button" class="wp-dot" data-wp="botanical" aria-label="Северный лес" title="Северный лес"></button>
+                <button type="button" class="wp-dot" data-wp="pitch" aria-label="Чистый чёрный" title="Чистый чёрный"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cat-pills" id="sandbox-cat-pills" role="tablist" aria-label="Категории виджетов">
+            <button type="button" class="cat-pill is-active" data-cat="all">Все (21)</button>
+            <button type="button" class="cat-pill" data-cat="study">Учёба</button>
+            <button type="button" class="cat-pill" data-cat="productivity">Продуктивность</button>
+            <button type="button" class="cat-pill" data-cat="weather_time">Погода и время</button>
+            <button type="button" class="cat-pill" data-cat="design">Дизайн и код</button>
+          </div>
+        </div>
+
+        <div class="sandbox-surface wp-titanium" id="sandbox-surface">
+          <div class="widgets-grid" id="widgets-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. MATERIALS: WebGL 2.0 Liquid Glass vs Frosted Glass vs OLED Black -->
+    <section class="section section-oled" id="materials">
+      <div class="section-inner">
+        <div class="section-head head-center reveal">
+          <h2>Свет, стекло и чистый чёрный.</h2>
+          <p>Три новых материала для рабочего стола. Двигайте курсор или палец над оптической линзой — WebGL 2.0 просчитывает преломление кромки и блик в реальном времени.</p>
+        </div>
+
+        <div class="glass-lab reveal" id="glass-lab">
+          <canvas id="gl-glass-canvas" aria-label="Интерактивная WebGL-демонстрация Liquid Glass"></canvas>
+          <div class="glass-lab-overlay" id="glass-lab-fallback" hidden></div>
+          <div class="glass-lab-hint">Двигайте указатель — линза преломляет свет</div>
+          <div class="glass-sliders">
+            <label>
+              <span>Преломление <b id="val-edge">0.05</b></span>
+              <input type="range" id="ctrl-edge" min="0" max="0.12" step="0.005" value="0.05" />
+            </label>
+            <label>
+              <span>Матовость <b id="val-blur">6.0</b></span>
+              <input type="range" id="ctrl-blur" min="1" max="14" step="0.5" value="6.0" />
+            </label>
+            <label>
+              <span>Блик кромки <b id="val-rim">0.16</b></span>
+              <input type="range" id="ctrl-rim" min="0" max="0.30" step="0.01" value="0.16" />
+            </label>
+          </div>
+        </div>
+
+        <div class="material-trio reveal">
+          <article class="mat-card mat-card-oled">
+            <div class="mat-preview wp-titanium">
+              <div class="mat-demo" data-mat-theme="oled"></div>
+            </div>
+            <h3>Чёрный (OLED)</h3>
+            <p>Фон <code>#000000</code>, чистый белый текст <code>#FFFFFF</code> и тонкая рамка 0.8 dp. Пиксели на OLED-дисплеях выключаются полностью — ноль лишнего света и максимум контраста.</p>
+          </article>
+
+          <article class="mat-card mat-card-frosted">
+            <div class="mat-preview wp-alpine">
+              <div class="mat-demo" data-mat-theme="blur"></div>
+            </div>
+            <h3>Матовое стекло</h3>
+            <p>Сатиновая полупрозрачность с мягким рассеиванием и деликатным внутренним бликом. Автоматически адаптируется под светлые и тёмные системные обои.</p>
+          </article>
+
+          <article class="mat-card mat-card-liquid">
+            <div class="mat-preview wp-botanical">
+              <div class="mat-demo" data-mat-theme="liquid_glass"></div>
+            </div>
+            <h3>Liquid Glass</h3>
+            <p>Многослойная оптика с зеркальной верхней линзой, тонкой каустической кромкой и светлой/тёмной версией. На Android 8–16 рисуется нативными слоями без нагрузки на GPU.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. INTERACTIVE SMARTPHONE GUI SIMULATOR -->
+    <section class="section section-light" id="simulator">
+      <div class="section-inner sim-layout">
+        <div class="sim-copy reveal">
+          <h2>Само приложение — тоже в ваших руках.</h2>
+          <p>Этот телефон работает по-настоящему. Открывайте Студию пресетов, меняйте цвет фона и текста, добавляйте уроки, пишите код на встроенном Python DSL и нажимайте «Запустить» — результат тут же обновит виджеты выше.</p>
+          <ul class="sim-checklist">
+            <li><button type="button" class="sim-jump" data-sim-jump="widgets">Виджеты и поиск по 21 карточке</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="presets">Студия пресетов: 6 палитр и 4 роли цвета</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="schedule">Мои уроки: живой прогресс-бар и редактор</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="python">Python-студия: чипы переменных и запуск</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="settings">Настройки: тема ко всем виджетам и JSON-бэкап</button></li>
+          </ul>
+        </div>
+
+        <div class="phone-wrap reveal">
+          <div class="phone-frame" id="phone-frame" data-app-theme="dark">
+            <div class="phone-notch" aria-hidden="true"></div>
+            <div class="phone-status">
+              <span id="phone-clock">22:15</span>
+              <span class="phone-status-right">5G · 92%</span>
+            </div>
+
+            <div class="phone-topbar">
+              <div class="phone-top-title">
+                <span id="phone-title">MyWidgets</span>
+                <span class="phone-ver">v2.2.0</span>
+              </div>
+              <div class="phone-top-actions">
+                <button type="button" id="sim-theme-btn" class="phone-icon-btn" aria-label="Сменить тему приложения" title="Тема приложения">◐</button>
+                <button type="button" id="sim-settings-btn" class="phone-icon-btn" aria-label="Настройки" title="Настройки">⚙</button>
+              </div>
+            </div>
+
+            <div class="phone-body" id="phone-body"></div>
+
+            <div class="phone-bottom-nav" role="tablist" aria-label="Вкладки приложения">
+              <button type="button" class="phone-nav-btn is-active" data-sim-tab="widgets">
+                <span class="pnav-ico">⊞</span><span>Виджеты</span>
+              </button>
+              <button type="button" class="phone-nav-btn" data-sim-tab="schedule">
+                <span class="pnav-ico">◷</span><span>Уроки</span>
+              </button>
+              <button type="button" class="phone-nav-btn" data-sim-tab="python">
+                <span class="pnav-ico">&lt;/&gt;</span><span>Python</span>
+              </button>
+            </div>
+
+            <div class="phone-modal" id="phone-modal" hidden></div>
+            <div class="phone-toast" id="phone-toast" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. PHOTO GALLERY & LIGHTBOX -->
+    <section class="section section-oled" id="gallery">
+      <div class="section-inner">
+        <div class="section-head head-center reveal">
+          <h2>Взгляд вблизи.</h2>
+          <p>Шесть экранов реального интерфейса MyWidgets — от рабочего стола со стеклом Liquid Glass до светлой темы и Студии пресетов. Нажмите на любой снимок, чтобы рассмотреть детали.</p>
+        </div>
+
+        <div class="gallery-grid reveal" id="gallery-grid"></div>
+      </div>
+    </section>
+
+    <!-- 6. ENGINEERING / SPECS & 2D ENGINE -->
+    <section class="section section-light" id="specs">
+      <div class="section-inner">
+        <div class="section-head reveal">
+          <h2>Создан для любого Android.</h2>
+          <p>От Android 8.0 до Android 16. Pixel, Samsung One UI, Xiaomi HyperOS, Nothing OS, складные экраны и планшеты.</p>
+        </div>
+
+        <div class="specs-grid reveal">
+          <div class="spec-item">
+            <span class="spec-num">21</span>
+            <h3>живой виджет</h3>
+            <p>Сводка дня, уроки, расписание, погода Open-Meteo, 3D ASCII-фигуры с игральной костью, фокус-таймер, текстовый док и Python.</p>
+          </div>
+          <div class="spec-item">
+            <span class="spec-num">6</span>
+            <h3>продуманных тем</h3>
+            <p>Авто, Светлая, Тёмная, чистый Чёрный (OLED), Матовое стекло и многослойный Liquid Glass — плюс ваши HEX- и фото-пресеты.</p>
+          </div>
+          <div class="spec-item">
+            <span class="spec-num">1.4 МБ</span>
+            <h3>релизный APK с R8</h3>
+            <p>Минимум кода, нулевая реклама и трекеры, 120 FPS интерфейс на Jetpack Compose Material 3 и кэшированные превью изображений.</p>
+          </div>
+          <div class="spec-item">
+            <span class="spec-num">2D</span>
+            <h3>масштабирование без потерь</h3>
+            <p>6 независимых макетов по ширине и высоте: 1×1, 2×1–4×1, 1×2–1×4, 2×2, 4×2 и крупные карточки. Никаких обрезанных уроков.</p>
+          </div>
+        </div>
+
+        <div class="download-band reveal">
+          <div>
+            <h3>Готовы поставить на свой телефон?</h3>
+            <p>Бесплатно, открытый код под лицензией MIT, автоматические OTA-обновления прямо из приложения.</p>
+          </div>
+          <div class="download-band-actions">
+            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать MyWidgets v2.2.0</a>
+            <a class="btn-secondary" href="https://github.com/blinoed-UWU/MyWidgets" target="_blank" rel="noopener">Открыть репозиторий</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong>MyWidgets</strong>
+        <span>Сделано с вниманием к типографике, стеклу и скорости.</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/blinoed-UWU/MyWidgets" target="_blank" rel="noopener">Исходный код</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/releases" target="_blank" rel="noopener">Релизы</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/blob/main/docs/OEM_SETUP.md" target="_blank" rel="noopener">Настройка Xiaomi/Samsung</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/blob/main/LICENSE" target="_blank" rel="noopener">Лицензия MIT</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Photo Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр снимка" hidden>
+    <button type="button" class="lb-close" id="lb-close" aria-label="Закрыть">✕</button>
+    <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="Предыдущий снимок">‹</button>
+    <figure class="lb-figure">
+      <div class="lb-frame" id="lb-frame"></div>
+      <figcaption id="lb-caption"></figcaption>
+    </figure>
+    <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Следующий снимок">›</button>
+  </div>
+
+  <script src="widgets-engine.js"></script>
+  <script src="liquid-glass.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
