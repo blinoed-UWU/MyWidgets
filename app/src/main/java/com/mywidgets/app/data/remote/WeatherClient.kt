@@ -34,9 +34,14 @@ object WeatherCodeMapper {
         else -> "🌤" to "Облачно"
     }
 
-    fun formatTemperature(tempC: Double): String {
-        val rounded = kotlin.math.round(tempC).toInt()
-        return if (rounded > 0) "+$rounded°" else "$rounded°"
+    fun formatTemperature(tempC: Double, useFahrenheit: Boolean = false): String {
+        return if (useFahrenheit) {
+            val f = kotlin.math.round(tempC * 9.0 / 5.0 + 32.0).toInt()
+            "${f}°F"
+        } else {
+            val rounded = kotlin.math.round(tempC).toInt()
+            if (rounded > 0) "+$rounded°" else "$rounded°"
+        }
     }
 }
 

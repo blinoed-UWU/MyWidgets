@@ -130,6 +130,22 @@
         S.timer.remainingSec = nxt * 60;
         break;
       }
+      case "water-step": S.water.currentMl = Math.min(20000, S.water.currentMl + S.water.stepMl); break;
+      case "water-big": S.water.currentMl = Math.min(20000, S.water.currentMl + 500); break;
+      case "water-minus": S.water.currentMl = Math.max(0, S.water.currentMl - S.water.stepMl); break;
+      case "wc-cycle": S.worldClock = [...S.worldClock.slice(1), S.worldClock[0]]; break;
+      case "breathe-toggle": S.breathe.active = !S.breathe.active; break;
+      case "breathe-next":
+        S.breathe.phaseIdx = (S.breathe.phaseIdx + 1) % 4;
+        if (S.breathe.phaseIdx === 0) S.breathe.cycles += 1;
+        break;
+      case "mood-set": {
+        const m = btn.getAttribute("data-mood");
+        if (m) { S.mood.today = m; S.mood.history = [...S.mood.history.slice(1), m]; }
+        break;
+      }
+      case "goal-plus": S.goal.current += S.goal.step; break;
+      case "goal-minus": S.goal.current = Math.max(0, S.goal.current - S.goal.step); break;
       case "ascii-tap": {
         const sh = E.SHAPES[S.ascii.shapeIdx];
         if (sh.id === "dice") {
@@ -223,8 +239,10 @@
     { name: "Чёрный OLED", theme: "oled", bg: "#000000", primary: "#FFFFFF", secondary: "#B0B0B6", accent: "#FFFFFF" },
     { name: "Liquid Glass", theme: "liquid_glass", bg: "", primary: "", secondary: "", accent: "#2997FF" },
     { name: "Матовое", theme: "blur", bg: "", primary: "", secondary: "", accent: "#5B7CFA" },
-    { name: "Nordic Paper", theme: "light", bg: "#F6F4EF", primary: "#1A1D24", secondary: "#5D6575", accent: "#2F50D8" },
-    { name: "Sunset Amber", theme: "dark", bg: "#1E1410", primary: "#FEF3C7", secondary: "#D6B48F", accent: "#F59E0B" },
+    { name: "Контраст Ink", theme: "mono_ink", bg: "#FFFFFF", primary: "#000000", secondary: "#3F3F46", accent: "#000000" },
+    { name: "Норд Frost", theme: "nord", bg: "#1E2638", primary: "#ECEFF4", secondary: "#A5B4C7", accent: "#88C0D0" },
+    { name: "Изумруд Velvet", theme: "emerald", bg: "#0A2019", primary: "#ECFDF5", secondary: "#86B8A7", accent: "#34D399" },
+    { name: "Nordic Paper", theme: "paper", bg: "#F6F4EF", primary: "#1A1D24", secondary: "#5D6575", accent: "#2F50D8" },
     { name: "Nothing Red", theme: "oled", bg: "#000000", primary: "#FFFFFF", secondary: "#9CA3AF", accent: "#D71921" }
   ];
 
@@ -249,9 +267,9 @@
       }).slice(0, 6);
 
       body.innerHTML = `
-        <input class="p-search" id="p-search-input" type="search" placeholder="Поиск среди 21 виджета..." value="${E.esc(simSearch)}" />
+        <input class="p-search" id="p-search-input" type="search" placeholder="Поиск среди 27 виджетов..." value="${E.esc(simSearch)}" />
         <div class="p-chips">
-          ${[["all","Все"],["study","Учёба"],["productivity","Продукт."],["weather_time","Погода"],["design","Дизайн"]].map(([id, lbl]) =>
+          ${[["all","Все"],["study","Учёба"],["productivity","Продукт."],["life","Жизнь"],["weather_time","Погода"],["design","Дизайн"]].map(([id, lbl]) =>
             `<button type="button" class="p-chip ${simCat === id ? "is-active" : ""}" data-p-cat="${id}">${lbl}</button>`
           ).join("")}
         </div>
@@ -418,12 +436,47 @@
     paint();
   }
 
+  function openAboutModal() {
+    const modal = document.getElementById("phone-modal");
+    if (!modal) return;
+    modal.hidden = false;
+    modal.innerHTML = `
+      <div class="phone-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:15px">О приложении и разработчике</strong>
+          <button type="button" class="phone-icon-btn" id="ab-close">×</button>
+        </div>
+        <div class="p-card" style="background:var(--p-surface-2)">
+          <strong style="font-size:16px">MyWidgets v2.3.0</strong>
+          <span style="font-size:11px;color:var(--p-sec)">27 виджетов · 10 тем · Android 8–16 · MIT · Без рекламы</span>
+        </div>
+        <div style="font-size:11px;color:var(--p-sec);font-weight:600">Разработчик</div>
+        <div class="p-card">
+          <strong style="font-size:13.5px">Mark (blinoed-UWU)</strong>
+          <span style="font-size:11px;color:var(--p-sec)">github.com/blinoed-UWU/MyWidgets</span>
+        </div>
+        <div style="font-size:11px;color:var(--p-sec);font-weight:600">Обо мне (ваш профиль)</div>
+        <div class="p-card">
+          <strong style="font-size:13.5px">${E.esc(S.ownerProfile.name)} <span style="color:var(--p-acc);font-weight:500">${E.esc(S.ownerProfile.handle)}</span></strong>
+          <span style="font-size:11px;color:var(--p-sec)">${E.esc(S.ownerProfile.bio)}</span>
+        </div>
+        <div class="p-btn-row">
+          <button type="button" class="p-btn p-btn-outline" id="ab-back">Назад</button>
+          <button type="button" class="p-btn" id="ab-done">Закрыть</button>
+        </div>
+      </div>`;
+    modal.querySelector("#ab-close").addEventListener("click", closePhoneModal);
+    modal.querySelector("#ab-done").addEventListener("click", closePhoneModal);
+    modal.querySelector("#ab-back").addEventListener("click", openSettingsModal);
+  }
+
   function openSettingsModal() {
     const modal = document.getElementById("phone-modal");
     if (!modal) return;
     modal.hidden = false;
     const themeOptions = [
-      ["oled", "Чёрный"], ["liquid_glass", "Liquid Glass"], ["blur", "Матовое стекло"],
+      ["oled", "Чёрный"], ["mono_ink", "Контраст"], ["paper", "Бумага"], ["nord", "Норд"],
+      ["emerald", "Изумруд"], ["liquid_glass", "Liquid Glass"], ["blur", "Матовое"],
       ["dark", "Тёмная"], ["light", "Светлая"], ["auto", "Авто"]
     ];
     modal.innerHTML = `
@@ -432,24 +485,48 @@
           <strong style="font-size:15px">Настройки</strong>
           <button type="button" class="phone-icon-btn" id="st-close">×</button>
         </div>
-        <div style="font-size:11.5px;color:var(--p-sec);font-weight:600">Применить тему ко всем 21 виджетам</div>
-        <div class="p-chips" style="flex-wrap:wrap">
+        <div style="font-size:11.5px;color:var(--p-sec);font-weight:600">Применить тему ко всем 27 виджетам</div>
+        <div class="p-chips is-wrap">
           ${themeOptions.map(([id, lbl]) =>
             `<button type="button" class="p-chip ${S.theme === id ? "is-active" : ""}" data-all-theme="${id}">${lbl}</button>`
           ).join("")}
         </div>
-        <div style="font-size:11.5px;color:var(--p-sec);font-weight:600">Предпросмотр JSON-бэкапа</div>
-        <pre style="margin:0;padding:10px;border-radius:12px;background:var(--p-surface-2);font-family:var(--font-mono);font-size:10px;max-height:130px;overflow:auto">${E.esc(JSON.stringify({
-          formatVersion: 2,
+        <div style="font-size:11.5px;color:var(--p-sec);font-weight:600">Формат и углы</div>
+        <div class="p-chips is-wrap">
+          <button type="button" class="p-chip ${!S.useFahrenheit ? "is-active" : ""}" data-temp="c">°C</button>
+          <button type="button" class="p-chip ${S.useFahrenheit ? "is-active" : ""}" data-temp="f">°F</button>
+          <button type="button" class="p-chip ${!S.use12h ? "is-active" : ""}" data-clk="24">24ч</button>
+          <button type="button" class="p-chip ${S.use12h ? "is-active" : ""}" data-clk="12">12ч</button>
+          ${[14, 22, 28].map((r) => `<button type="button" class="p-chip ${S.cornerRadius === r ? "is-active" : ""}" data-rad="${r}">${r}dp</button>`).join("")}
+        </div>
+        <button type="button" class="p-btn p-btn-outline" id="st-about">О приложении и разработчике</button>
+        <div style="font-size:11.5px;color:var(--p-sec);font-weight:600">Предпросмотр JSON-бэкапа (v3)</div>
+        <pre style="margin:0;padding:10px;border-radius:12px;background:var(--p-surface-2);font-family:var(--font-mono);font-size:10px;max-height:110px;overflow:auto">${E.esc(JSON.stringify({
+          formatVersion: 3,
           appThemeMode: S.appTheme,
           defaultWidgetTheme: S.theme,
-          lessonsCount: S.lessons.length,
-          todosCount: S.todos.length
+          useFahrenheit: S.useFahrenheit,
+          use12HourClock: S.use12h,
+          cornerRadiusDp: S.cornerRadius,
+          waterMl: S.water.currentMl
         }, null, 2))}</pre>
         <button type="button" class="p-btn" id="st-done">Готово</button>
       </div>`;
     modal.querySelector("#st-close").addEventListener("click", closePhoneModal);
     modal.querySelector("#st-done").addEventListener("click", closePhoneModal);
+    modal.querySelector("#st-about").addEventListener("click", openAboutModal);
+    modal.querySelectorAll("[data-temp]").forEach((b) => b.addEventListener("click", () => {
+      S.useFahrenheit = b.getAttribute("data-temp") === "f";
+      renderHero(); renderSandbox(); renderMaterialDemos(); openSettingsModal();
+    }));
+    modal.querySelectorAll("[data-clk]").forEach((b) => b.addEventListener("click", () => {
+      S.use12h = b.getAttribute("data-clk") === "12";
+      renderSandbox(); openSettingsModal();
+    }));
+    modal.querySelectorAll("[data-rad]").forEach((b) => b.addEventListener("click", () => {
+      S.cornerRadius = Number(b.getAttribute("data-rad"));
+      renderHero(); renderSandbox(); renderMaterialDemos(); openSettingsModal();
+    }));
     modal.querySelectorAll("[data-all-theme]").forEach((b) => b.addEventListener("click", () => {
       const t = b.getAttribute("data-all-theme");
       S.theme = t; S.heroTheme = t;

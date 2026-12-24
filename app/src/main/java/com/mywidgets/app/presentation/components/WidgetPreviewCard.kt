@@ -43,7 +43,12 @@ import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
 import com.mywidgets.app.presentation.state.DashboardSnapshot
+import com.mywidgets.app.widgets.BreatheWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
+import com.mywidgets.app.widgets.GoalSavingsWidgetProvider
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -93,7 +98,27 @@ private val DarkBgModifier = Modifier
 // Aligned with res/drawable/widget_bg_oled.xml (#000000)
 private val OledBgModifier = Modifier
     .background(Color.Black, CardShape)
-    .border(0.8.dp, Color(0x24FFFFFF), CardShape)
+    .border(0.85.dp, Color(0x26FFFFFF), CardShape)
+
+private val PaperBrush = Brush.verticalGradient(listOf(Color(0xFFF8F4EB), Color(0xFFF2ECE0)))
+private val NordBrush = Brush.linearGradient(listOf(Color(0xFF1E2638), Color(0xFF151C2B)))
+private val EmeraldBrush = Brush.linearGradient(listOf(Color(0xFF0A2019), Color(0xFF06130F)))
+
+private val MonoInkBgModifier = Modifier
+    .background(Color.White, CardShape)
+    .border(1.25.dp, Color(0xCC000000), CardShape)
+
+private val PaperBgModifier = Modifier
+    .background(PaperBrush, CardShape)
+    .border(1.dp, Color(0x2678716C), CardShape)
+
+private val NordBgModifier = Modifier
+    .background(NordBrush, CardShape)
+    .border(1.dp, Color(0x3088C0D0), CardShape)
+
+private val EmeraldBgModifier = Modifier
+    .background(EmeraldBrush, CardShape)
+    .border(1.dp, Color(0x3334D399), CardShape)
 
 private val BlurLightBgModifier = Modifier
     .background(BlurLightBrush, CardShape)
@@ -234,9 +259,12 @@ private fun WidgetSurfaceTile(
     val customBg = remember(preset.bgColorHex) { parseComposeColor(preset.bgColorHex) }
     val photoBitmap = rememberPresetImageBitmap(preset.imagePath)
 
+    val cornerShape = remember(snapshot.cornerStyle) { RoundedCornerShape(snapshot.cornerStyle.radiusDp.dp) }
+
     val useDarkPalette = when {
         customBg != null -> customBg.luminance() < 0.5f
-        resolvedTheme == WidgetTheme.DARK || resolvedTheme == WidgetTheme.OLED -> true
+        resolvedTheme == WidgetTheme.DARK || resolvedTheme == WidgetTheme.OLED ||
+            resolvedTheme == WidgetTheme.NORD || resolvedTheme == WidgetTheme.EMERALD -> true
         (resolvedTheme == WidgetTheme.BLUR || resolvedTheme == WidgetTheme.LIQUID_GLASS) && systemDark -> true
         else -> false
     }
@@ -248,43 +276,67 @@ private fun WidgetSurfaceTile(
     }
 
     val bgModifier = when {
-        photoBitmap != null -> Modifier.border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, CardShape)
+        photoBitmap != null -> Modifier.border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, cornerShape)
         customBg != null -> Modifier
-            .background(customBg, CardShape)
-            .border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, CardShape)
-        resolvedTheme == WidgetTheme.LIGHT -> LightBgModifier
-        resolvedTheme == WidgetTheme.DARK -> DarkBgModifier
-        resolvedTheme == WidgetTheme.OLED -> OledBgModifier
-        resolvedTheme == WidgetTheme.LIQUID_GLASS -> if (systemDark) LiquidDarkBgModifier else LiquidLightBgModifier
-        systemDark -> BlurDarkBgModifier
-        else -> BlurLightBgModifier
+            .background(customBg, cornerShape)
+            .border(1.dp, adaptiveBorderColor ?: CustomDarkBorder, cornerShape)
+        resolvedTheme == WidgetTheme.LIGHT -> Modifier.background(Color.White, cornerShape).border(1.dp, Color(0x1C000000), cornerShape)
+        resolvedTheme == WidgetTheme.DARK -> Modifier.background(Color(0xFF16161A), cornerShape).border(1.dp, Color(0x26FFFFFF), cornerShape)
+        resolvedTheme == WidgetTheme.OLED -> Modifier.background(Color.Black, cornerShape).border(0.85.dp, Color(0x26FFFFFF), cornerShape)
+        resolvedTheme == WidgetTheme.MONO_INK -> Modifier.background(Color.White, cornerShape).border(1.25.dp, Color(0xCC000000), cornerShape)
+        resolvedTheme == WidgetTheme.PAPER -> Modifier.background(PaperBrush, cornerShape).border(1.dp, Color(0x2678716C), cornerShape)
+        resolvedTheme == WidgetTheme.NORD -> Modifier.background(NordBrush, cornerShape).border(1.dp, Color(0x3088C0D0), cornerShape)
+        resolvedTheme == WidgetTheme.EMERALD -> Modifier.background(EmeraldBrush, cornerShape).border(1.dp, Color(0x3334D399), cornerShape)
+        resolvedTheme == WidgetTheme.LIQUID_GLASS -> if (systemDark) {
+            Modifier.background(LiquidDarkBrush, cornerShape).border(1.3.dp, LiquidDarkBorderBrush, cornerShape)
+        } else {
+            Modifier.background(LiquidLightBrush, cornerShape).border(1.4.dp, LiquidLightBorderBrush, cornerShape)
+        }
+        systemDark -> Modifier.background(BlurDarkBrush, cornerShape).border(1.2.dp, Color(0x38FFFFFF), cornerShape)
+        else -> Modifier.background(BlurLightBrush, cornerShape).border(1.2.dp, Color(0xCCFFFFFF), cornerShape)
     }
 
     val isOled = resolvedTheme == WidgetTheme.OLED && customBg == null && photoBitmap == null
     val isLiquidGlass = resolvedTheme == WidgetTheme.LIQUID_GLASS && customBg == null && photoBitmap == null
+    val isMonoInk = resolvedTheme == WidgetTheme.MONO_INK && customBg == null && photoBitmap == null
+    val isPaper = resolvedTheme == WidgetTheme.PAPER && customBg == null && photoBitmap == null
+    val isNord = resolvedTheme == WidgetTheme.NORD && customBg == null && photoBitmap == null
+    val isEmerald = resolvedTheme == WidgetTheme.EMERALD && customBg == null && photoBitmap == null
 
-    val primaryColor = remember(preset.primaryTextColorHex, useDarkPalette, isOled) {
+    val primaryColor = remember(preset.primaryTextColorHex, useDarkPalette, isOled, isMonoInk, isPaper, isNord, isEmerald) {
         parseComposeColor(preset.primaryTextColorHex)
             ?: when {
                 isOled -> Color.White
+                isMonoInk -> Color.Black
+                isPaper -> Color(0xFF292524)
+                isNord -> Color(0xFFECEFF4)
+                isEmerald -> Color(0xFFECFDF5)
                 useDarkPalette -> Color(0xFFF9FAFB)
                 else -> Color(0xFF111827)
             }
     }
-    val secondaryColor = remember(preset.secondaryTextColorHex, useDarkPalette, isOled, isLiquidGlass) {
+    val secondaryColor = remember(preset.secondaryTextColorHex, useDarkPalette, isOled, isLiquidGlass, isMonoInk, isPaper, isNord, isEmerald) {
         parseComposeColor(preset.secondaryTextColorHex)
             ?: when {
                 isOled -> Color(0xFFB0B0B6)
+                isMonoInk -> Color(0xFF3F3F46)
+                isPaper -> Color(0xFF78716C)
+                isNord -> Color(0xFFA5B4C7)
+                isEmerald -> Color(0xFF86B8A7)
                 isLiquidGlass && useDarkPalette -> Color(0xFFD1D9E6)
                 isLiquidGlass -> Color(0xFF28344A)
                 useDarkPalette -> Color(0xFF9CA3AF)
                 else -> Color(0xFF4B5563)
             }
     }
-    val accentColor = remember(preset.accentColorHex, useDarkPalette, isOled, isLiquidGlass) {
+    val accentColor = remember(preset.accentColorHex, useDarkPalette, isOled, isLiquidGlass, isMonoInk, isPaper, isNord, isEmerald) {
         parseComposeColor(preset.accentColorHex)
             ?: when {
                 isOled -> Color.White
+                isMonoInk -> Color.Black
+                isPaper -> Color(0xFFB45309)
+                isNord -> Color(0xFF88C0D0)
+                isEmerald -> Color(0xFF34D399)
                 isLiquidGlass && useDarkPalette -> Color(0xFF5AC8FA)
                 isLiquidGlass -> Color(0xFF0066CC)
                 useDarkPalette -> Color(0xFF818CF8)
@@ -304,7 +356,7 @@ private fun WidgetSurfaceTile(
 
     Box(
         modifier = modifier
-            .clip(CardShape)
+            .clip(cornerShape)
             .then(bgModifier)
     ) {
         if (photoBitmap != null) {
@@ -407,8 +459,8 @@ private fun WidgetPreviewBody(
             val w = snapshot.weather
             val (sym, _) = WeatherCodeMapper.describe(w.weatherCode)
             val hasWeather = w.updatedAtEpochMs > 0L
-            val weatherPill = if (hasWeather) "${WeatherCodeMapper.formatTemperature(w.temperatureC)} $sym" else sym
-            val weatherMicro = if (hasWeather) WeatherCodeMapper.formatTemperature(w.temperatureC) else sym
+            val weatherPill = if (hasWeather) "${WeatherCodeMapper.formatTemperature(w.temperatureC, snapshot.useFahrenheit)} $sym" else sym
+            val weatherMicro = if (hasWeather) WeatherCodeMapper.formatTemperature(w.temperatureC, snapshot.useFahrenheit) else sym
             val roomShort = lesson?.room?.takeIf { it.isNotBlank() }
             val metaText = if (snapshot.openTodosCount > 0) "${snapshot.openTodosCount} зад. · ${snapshot.batteryPct}%" else "✓ · ${snapshot.batteryPct}%"
 
@@ -657,9 +709,9 @@ private fun WidgetPreviewBody(
         WidgetKind.WEATHER_MINIMAL -> {
             val w = snapshot.weather
             val (sym, cond) = WeatherCodeMapper.describe(w.weatherCode)
-            val tempStr = if (w.updatedAtEpochMs > 0L) "${WeatherCodeMapper.formatTemperature(w.temperatureC)} $sym" else "—° $sym"
+            val tempStr = if (w.updatedAtEpochMs > 0L) "${WeatherCodeMapper.formatTemperature(w.temperatureC, snapshot.useFahrenheit)} $sym" else "—° $sym"
             val detailStr = if (w.updatedAtEpochMs > 0L) {
-                "$cond · Ощущ. ${WeatherCodeMapper.formatTemperature(w.feelsLikeC)} · ${w.windSpeedMs.roundToInt()} м/с"
+                "$cond · Ощущ. ${WeatherCodeMapper.formatTemperature(w.feelsLikeC, snapshot.useFahrenheit)} · ${w.windSpeedMs.roundToInt()} м/с"
             } else {
                 "Нажмите «Город» для обновления"
             }
@@ -1114,6 +1166,152 @@ private fun WidgetPreviewBody(
             Text(snapshot.activeScript.lastBody, fontSize = if (is1x1 || is1x2) 10.sp else 12.sp, color = secondaryColor, maxLines = if (is1x2) 4 else 2, overflow = TextOverflow.Ellipsis)
             if (!is1x1 && snapshot.activeScript.lastFooter.isNotBlank()) {
                 Text(snapshot.activeScript.lastFooter, fontSize = 10.sp, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+
+        WidgetKind.WATER_TRACKER -> {
+            val wt = snapshot.waterState
+            val pct = ((wt.currentMl * 100.0) / wt.goalMl.coerceAtLeast(1)).toInt().coerceIn(0, 100)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (!is1x1) {
+                    Text("Вода сегодня", fontSize = 10.5.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                }
+                AccentPill("$pct%", accentColor, compact = is1x1)
+            }
+            Text(
+                if (is1x1 || is1x2) "${wt.currentMl} мл" else "${wt.currentMl} / ${wt.goalMl} мл",
+                fontSize = if (is1x1) 16.sp else 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = primaryColor,
+                style = tnum
+            )
+            LinearProgressIndicator(
+                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(ProgressShape)
+            )
+            if (!is1x1) {
+                AccentPill("−  +${wt.stepMl}${if (!is1x2) "  +500" else ""}", accentColor, compact = is1x2)
+            }
+        }
+
+        WidgetKind.WORLD_CLOCK -> {
+            val fmt = remember(snapshot.use12HourClock) {
+                DateTimeFormatter.ofPattern(if (snapshot.use12HourClock) "hh:mm a" else "HH:mm")
+            }
+            val cities = snapshot.worldClockCities
+            if (!is1x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Мировое время", fontSize = 10.5.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                    AccentPill("↻", accentColor, compact = true)
+                }
+            }
+            if (is4x1) {
+                val line = cities.take(3).joinToString("  |  ") { c ->
+                    val zt = runCatching { ZonedDateTime.now(ZoneId.of(c.zoneId)) }.getOrElse { ZonedDateTime.now() }
+                    "${c.label} · ${zt.format(fmt)}"
+                }
+                Text(line, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = tnum)
+            } else {
+                val count = if (is1x1) 1 else 3
+                cities.take(count).forEachIndexed { idx, c ->
+                    val zt = runCatching { ZonedDateTime.now(ZoneId.of(c.zoneId)) }.getOrElse { ZonedDateTime.now() }
+                    Text(
+                        "${c.label} · ${zt.format(fmt)}",
+                        fontSize = if (idx == 0) (if (is1x1) 13.sp else 14.sp) else 11.5.sp,
+                        fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
+                        color = if (idx == 0) primaryColor else secondaryColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = tnum
+                    )
+                }
+            }
+        }
+
+        WidgetKind.BREATHE_BOX -> {
+            val b = snapshot.breatheState
+            val phase = BreatheWidgetProvider.phaseLabel(b.phaseIndex)
+            val dots = BreatheWidgetProvider.phaseDots(b.phaseIndex)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (!is1x1) {
+                    Text("Дыхание 4-4-4", fontSize = 10.5.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                }
+                AccentPill("Ц: ${b.cyclesToday}", accentColor, compact = is1x1)
+            }
+            Text(phase, fontSize = if (is1x1) 13.sp else 18.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1)
+            Text(dots, fontSize = 12.sp, color = accentColor, fontWeight = FontWeight.Bold)
+            if (!is1x1) {
+                AccentPill(if (b.active) "Пауза · Шаг →" else "Старт · Шаг →", accentColor, compact = is1x2)
+            }
+        }
+
+        WidgetKind.MOOD_CHECKIN -> {
+            val m = snapshot.todayMood
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (!is1x1) {
+                    Text("Настроение", fontSize = 10.5.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                }
+                AccentPill(m?.let { "${it.symbol} ${it.label}" } ?: "Отметь", accentColor, compact = is1x1)
+            }
+            Text(
+                if (is1x1) "☀  ◔" else "☀     ◔     ☁     ⚡",
+                fontSize = if (is1x1) 15.sp else 17.sp,
+                color = primaryColor,
+                maxLines = 1
+            )
+            if (!is1x1 && !is4x1) {
+                Text(snapshot.moodWeekStrip, fontSize = 11.5.sp, color = secondaryColor, maxLines = 1)
+            }
+        }
+
+        WidgetKind.GOAL_SAVINGS -> {
+            val g = snapshot.goalSavings
+            val pct = ((g.currentAmount * 100.0) / g.targetAmount.coerceAtLeast(1L)).toInt().coerceIn(0, 100)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (!is1x1) {
+                    Text(g.title, fontSize = 10.5.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+                AccentPill("$pct%", accentColor, compact = is1x1)
+            }
+            Text(
+                if (is1x1 || is1x2) "${GoalSavingsWidgetProvider.formatAmount(g.currentAmount)} ${g.currency}"
+                else "${GoalSavingsWidgetProvider.formatAmount(g.currentAmount)} / ${GoalSavingsWidgetProvider.formatAmount(g.targetAmount)} ${g.currency}",
+                fontSize = if (is1x1) 13.sp else 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = primaryColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = tnum
+            )
+            LinearProgressIndicator(
+                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.fillMaxWidth().height(5.dp).clip(ProgressShape)
+            )
+            if (!is1x1) {
+                AccentPill("−${GoalSavingsWidgetProvider.formatAmount(g.stepAmount)}  +${GoalSavingsWidgetProvider.formatAmount(g.stepAmount)}", accentColor, compact = is1x2)
+            }
+        }
+
+        WidgetKind.OWNER_CARD -> {
+            val op = snapshot.ownerProfile
+            if (!is1x1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Визитка", fontSize = 10.sp, color = secondaryColor, fontWeight = FontWeight.SemiBold)
+                    if (op.handle.isNotBlank()) {
+                        AccentPill(op.handle, accentColor, compact = true)
+                    }
+                }
+            }
+            Text(op.name, fontSize = if (is1x1) 14.sp else 18.sp, fontWeight = FontWeight.Bold, color = primaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (op.bio.isNotBlank()) {
+                Text(op.bio, fontSize = if (is1x1) 9.5.sp else 11.5.sp, color = secondaryColor, maxLines = if (is4x1) 1 else 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (!is1x1 && op.contact.isNotBlank()) {
+                Text(op.contact, fontSize = 10.5.sp, color = accentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

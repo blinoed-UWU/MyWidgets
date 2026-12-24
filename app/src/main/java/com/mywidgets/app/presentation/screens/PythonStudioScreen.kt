@@ -96,7 +96,9 @@ private val INSERTABLE_VARIABLES = listOf(
     ScriptVariableChip("{weekday}", "день"),
     ScriptVariableChip("{date}", "дата"),
     ScriptVariableChip("{city}", "город"),
-    ScriptVariableChip("{weather}", "небо")
+    ScriptVariableChip("{weather}", "небо"),
+    ScriptVariableChip("{owner}", "имя"),
+    ScriptVariableChip("{water_ml}", "вода")
 )
 
 private val PYTHON_TEMPLATES = listOf(
@@ -201,7 +203,11 @@ fun PythonStudioScreen(store: WidgetStore, externalReloadTick: Int = 0) {
         val summary = GetNextLessonUseCase()(store.getLessons())
         val weather = store.getWeather()
         val (_, cond) = WeatherCodeMapper.describe(weather.weatherCode)
-        val tempStr = if (weather.updatedAtEpochMs > 0L) WeatherCodeMapper.formatTemperature(weather.temperatureC) else "--°"
+        val tempStr = if (weather.updatedAtEpochMs > 0L) {
+            WeatherCodeMapper.formatTemperature(weather.temperatureC, store.isUseFahrenheit())
+        } else "--°"
+        val owner = store.getOwnerProfile()
+        val water = store.getWaterState()
 
         val res = runner(
             code = codeToRun,
@@ -211,7 +217,10 @@ fun PythonStudioScreen(store: WidgetStore, externalReloadTick: Int = 0) {
                 lessonsLeft = summary.remainingCount,
                 temperature = tempStr,
                 weatherCondition = cond,
-                city = weather.city
+                city = weather.city,
+                ownerName = owner.name,
+                ownerBio = owner.bio,
+                waterMl = water.currentMl
             )
         )
         val updated = activeScript.copy(

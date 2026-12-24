@@ -557,6 +557,54 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
 }
 
+/* Theme: Mono Ink (Контраст) */
+.mw-widget.theme-mono_ink {
+  --w-bg: #ffffff;
+  --w-fg: #000000;
+  --w-sec: #3f3f46;
+  --w-acc: #000000;
+  --w-pill: rgba(0, 0, 0, 0.08);
+  --w-track: rgba(0, 0, 0, 0.12);
+  border: 1.25px solid rgba(0, 0, 0, 0.8);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+/* Theme: Warm Paper (Бумага) */
+.mw-widget.theme-paper {
+  --w-bg: linear-gradient(180deg, #f8f4eb, #f2ece0);
+  --w-fg: #292524;
+  --w-sec: #78716c;
+  --w-acc: #b45309;
+  --w-pill: rgba(180, 83, 9, 0.13);
+  --w-track: rgba(180, 83, 9, 0.16);
+  border: 1px solid rgba(120, 113, 108, 0.22);
+  box-shadow: 0 8px 22px rgba(41, 37, 36, 0.08);
+}
+
+/* Theme: Nord (Норд) */
+.mw-widget.theme-nord {
+  --w-bg: linear-gradient(135deg, #1e2638, #151c2b);
+  --w-fg: #eceff4;
+  --w-sec: #a5b4c7;
+  --w-acc: #88c0d0;
+  --w-pill: rgba(136, 192, 208, 0.16);
+  --w-track: rgba(136, 192, 208, 0.2);
+  border: 1px solid rgba(136, 192, 208, 0.24);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+}
+
+/* Theme: Emerald (Изумруд) */
+.mw-widget.theme-emerald {
+  --w-bg: linear-gradient(135deg, #0a2019, #06130f);
+  --w-fg: #ecfdf5;
+  --w-sec: #86b8a7;
+  --w-acc: #34d399;
+  --w-pill: rgba(52, 211, 153, 0.16);
+  --w-track: rgba(52, 211, 153, 0.2);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+
 /* Theme: Frosted Glass (Матовое стекло) */
 .mw-widget.theme-blur {
   --w-bg: linear-gradient(135deg, rgba(20, 23, 32, 0.72), rgba(28, 33, 48, 0.58));

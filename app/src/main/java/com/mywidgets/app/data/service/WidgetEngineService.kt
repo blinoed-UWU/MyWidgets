@@ -16,6 +16,7 @@ import com.mywidgets.app.R
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.presentation.state.refreshAllWidgets
 import com.mywidgets.app.widgets.AsciiShapeWidgetProvider
+import com.mywidgets.app.widgets.BreatheWidgetProvider
 import com.mywidgets.app.widgets.ClockWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
 import com.mywidgets.app.widgets.CustomScriptWidgetProvider
@@ -28,6 +29,7 @@ import com.mywidgets.app.widgets.NextLessonWidgetProvider
 import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import com.mywidgets.app.widgets.WeekStripWidgetProvider
+import com.mywidgets.app.widgets.WorldClockWidgetProvider
 import com.mywidgets.app.widgets.YearProgressWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -162,6 +164,7 @@ class WidgetEngineService : Service() {
         YearProgressWidgetProvider.updateAll(applicationContext)
         MonthDotMatrixWidgetProvider.updateAll(applicationContext)
         CountdownWidgetProvider.updateAll(applicationContext)
+        WorldClockWidgetProvider.updateAll(applicationContext)
     }
 
     private fun startEngineLoop() {
@@ -169,9 +172,11 @@ class WidgetEngineService : Service() {
         scope.launch {
             var lastPeriodicRefreshAt = 0L
             var lastWeatherRefreshAt = 0L
+            var lastBreatheTickAt = 0L
 
             while (isActive) {
-                if (!WidgetStore(applicationContext).isBackgroundEngineEnabled()) {
+                val store = WidgetStore(applicationContext)
+                if (!store.isBackgroundEngineEnabled()) {
                     stopSelf()
                     break
                 }
@@ -179,17 +184,29 @@ class WidgetEngineService : Service() {
                 val now = System.currentTimeMillis()
                 val screenOn = powerManager.isInteractive
                 val inApp = AppVisibility.isForeground.get()
+                val refreshIntervalMs = store.getEngineRefreshMode().intervalMs
 
                 runCatching { FocusTimerWidgetProvider.completeIfExpired(applicationContext) }
 
                 val hasAscii = runCatching { AsciiShapeWidgetProvider.hasActiveWidgets(applicationContext) }
                     .getOrDefault(false)
+                val breatheActive = screenOn && runCatching {
+                    store.getBreatheState().active && BreatheWidgetProvider.hasActiveWidgets(applicationContext)
+                }.getOrDefault(false)
 
                 if (screenOn && !inApp && hasAscii) {
                     runCatching { AsciiShapeWidgetProvider.tickFrame(applicationContext) }
                 }
 
-                if (screenOn && now - lastPeriodicRefreshAt >= 60_000L) {
+                if (breatheActive && now - lastBreatheTickAt >= 4_000L) {
+                    lastBreatheTickAt = now
+                    runCatching {
+                        store.advanceBreathePhase()
+                        BreatheWidgetProvider.updateAll(applicationContext)
+                    }
+                }
+
+                if (screenOn && now - lastPeriodicRefreshAt >= refreshIntervalMs) {
                     lastPeriodicRefreshAt = now
                     runCatching { refreshTimeSensitiveWidgets() }
                 }
@@ -211,7 +228,8 @@ class WidgetEngineService : Service() {
                     screenOn && !inApp && hasAscii -> {
                         if (AsciiShapeWidgetProvider.isDiceRolling(applicationContext)) 80L else 115L
                     }
-                    screenOn -> 15_000L
+                    breatheActive -> 1_000L
+                    screenOn -> (refreshIntervalMs / 2).coerceIn(10_000L, 30_000L)
                     else -> 60_000L
                 }
                 delay(frameDelay)

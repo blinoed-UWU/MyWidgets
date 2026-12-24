@@ -19,6 +19,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.mywidgets.app.R
+import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetSizeClassifier
@@ -104,8 +105,13 @@ object WidgetThemeHelper {
             WidgetLayoutTier.COMPACT_CARD -> 10
             WidgetLayoutTier.STANDARD_CARD, WidgetLayoutTier.LARGE_CARD -> 11
         }
-        val hPx = dpToPx(context, horizOverrideDp ?: defaultHoriz)
-        val vPx = dpToPx(context, vertOverrideDp ?: defaultVert)
+        val isCompact = runCatching { WidgetStore(context).isCompactWidgetPadding() }.getOrDefault(false)
+        val rawHoriz = horizOverrideDp ?: defaultHoriz
+        val rawVert = vertOverrideDp ?: defaultVert
+        val finalHoriz = if (isCompact && horizOverrideDp == null) (rawHoriz - 2).coerceAtLeast(4) else rawHoriz
+        val finalVert = if (isCompact && vertOverrideDp == null) (rawVert - 2).coerceAtLeast(4) else rawVert
+        val hPx = dpToPx(context, finalHoriz)
+        val vPx = dpToPx(context, finalVert)
         views.setViewPadding(contentViewId, hPx, vPx, hPx, vPx)
     }
 
@@ -235,11 +241,43 @@ object WidgetThemeHelper {
         accentTextColor = Color.parseColor("#5AC8FA")
     )
 
+    private val PALETTE_MONO_INK = Palette(
+        backgroundRes = R.drawable.widget_bg_mono_ink,
+        primaryTextColor = Color.BLACK,
+        secondaryTextColor = Color.parseColor("#3F3F46"),
+        accentTextColor = Color.BLACK
+    )
+
+    private val PALETTE_PAPER = Palette(
+        backgroundRes = R.drawable.widget_bg_paper,
+        primaryTextColor = Color.parseColor("#292524"),
+        secondaryTextColor = Color.parseColor("#78716C"),
+        accentTextColor = Color.parseColor("#B45309")
+    )
+
+    private val PALETTE_NORD = Palette(
+        backgroundRes = R.drawable.widget_bg_nord,
+        primaryTextColor = Color.parseColor("#ECEFF4"),
+        secondaryTextColor = Color.parseColor("#A5B4C7"),
+        accentTextColor = Color.parseColor("#88C0D0")
+    )
+
+    private val PALETTE_EMERALD = Palette(
+        backgroundRes = R.drawable.widget_bg_emerald,
+        primaryTextColor = Color.parseColor("#ECFDF5"),
+        secondaryTextColor = Color.parseColor("#86B8A7"),
+        accentTextColor = Color.parseColor("#34D399")
+    )
+
     fun paletteFor(context: Context, theme: WidgetTheme): Palette =
         when (resolveTheme(context, theme)) {
             WidgetTheme.LIGHT -> PALETTE_LIGHT
             WidgetTheme.DARK, WidgetTheme.AUTO -> PALETTE_DARK
             WidgetTheme.OLED -> PALETTE_OLED
+            WidgetTheme.MONO_INK -> PALETTE_MONO_INK
+            WidgetTheme.PAPER -> PALETTE_PAPER
+            WidgetTheme.NORD -> PALETTE_NORD
+            WidgetTheme.EMERALD -> PALETTE_EMERALD
             WidgetTheme.BLUR -> if (isSystemNightMode(context)) PALETTE_BLUR_DARK else PALETTE_BLUR_LIGHT
             WidgetTheme.LIQUID_GLASS -> if (isSystemNightMode(context)) PALETTE_LIQUID_DARK else PALETTE_LIQUID_LIGHT
         }
@@ -257,9 +295,10 @@ object WidgetThemeHelper {
         val customBg = parseHex(preset.bgColorHex)
         val imgPath = preset.imagePath
 
+        val cornerRadiusDp = runCatching { WidgetStore(context).getWidgetCornerStyle().radiusDp }.getOrDefault(22f)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
-                views.setViewOutlinePreferredRadius(R.id.widget_root, 22f, TypedValue.COMPLEX_UNIT_DIP)
+                views.setViewOutlinePreferredRadius(R.id.widget_root, cornerRadiusDp, TypedValue.COMPLEX_UNIT_DIP)
             }
         }
 
@@ -293,7 +332,7 @@ object WidgetThemeHelper {
                     views.setInt(R.id.widget_root, "setBackgroundResource", 0)
                     views.setImageViewBitmap(
                         R.id.widget_bg_image,
-                        getOrCreateSolidRoundedBitmap(customBg, bmpW, bmpH)
+                        getOrCreateSolidRoundedBitmap(customBg, bmpW, bmpH, cornerRadiusDp)
                     )
                     views.setViewVisibility(R.id.widget_bg_image, View.VISIBLE)
                 }
@@ -343,16 +382,22 @@ object WidgetThemeHelper {
         return parsed
     }
 
-    private fun getOrCreateSolidRoundedBitmap(color: Int, widthDp: Int, heightDp: Int): Bitmap {
+    private fun getOrCreateSolidRoundedBitmap(
+        color: Int,
+        widthDp: Int,
+        heightDp: Int,
+        cornerRadiusDp: Float = 22f
+    ): Bitmap {
         // Bucket aspect dimensions in steps of 24 to keep LRU cache compact while preventing clipped corners
         val w = ((widthDp + 23) / 24 * 24).coerceIn(64, 360)
         val h = ((heightDp + 23) / 24 * 24).coerceIn(56, 360)
-        val key = "solid_${color}_${w}x${h}"
+        val rKey = cornerRadiusDp.roundToInt()
+        val key = "solid_${color}_${w}x${h}_r$rKey"
         bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
 
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val radius = 22f.coerceAtMost(minOf(w, h) * 0.36f)
+        val radius = cornerRadiusDp.coerceAtMost(minOf(w, h) * 0.38f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, paint)
 

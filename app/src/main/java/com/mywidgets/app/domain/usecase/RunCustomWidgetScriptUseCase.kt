@@ -14,6 +14,9 @@ data class ScriptContext(
     val temperature: String = "--",
     val weatherCondition: String = "",
     val city: String = "Москва",
+    val ownerName: String = "Mark",
+    val ownerBio: String = "",
+    val waterMl: Int = 0,
     val nowOverride: LocalDateTime? = null
 )
 
@@ -56,6 +59,9 @@ class RunCustomWidgetScriptUseCase {
         env["temp"] = ctx.temperature
         env["weather"] = ctx.weatherCondition
         env["city"] = ctx.city
+        env["owner"] = ctx.ownerName
+        env["owner_bio"] = ctx.ownerBio
+        env["water_ml"] = ctx.waterMl.toString()
 
         val logs = mutableListOf<String>()
 

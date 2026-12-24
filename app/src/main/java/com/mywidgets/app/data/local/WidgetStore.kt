@@ -5,21 +5,30 @@ import android.content.Intent
 import android.content.SharedPreferences
 import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.domain.model.AsciiShape
+import com.mywidgets.app.domain.model.BreatheState
 import com.mywidgets.app.domain.model.CountdownEvent
 import com.mywidgets.app.domain.model.CustomWidgetScript
 import com.mywidgets.app.domain.model.DicePhase
 import com.mywidgets.app.domain.model.DiceRollState
+import com.mywidgets.app.domain.model.EngineRefreshMode
 import com.mywidgets.app.domain.model.FocusTask
 import com.mywidgets.app.domain.model.FocusTimerState
+import com.mywidgets.app.domain.model.GoalSavingsState
 import com.mywidgets.app.domain.model.HabitItem
 import com.mywidgets.app.domain.model.Lesson
+import com.mywidgets.app.domain.model.MoodEntry
+import com.mywidgets.app.domain.model.MoodLevel
+import com.mywidgets.app.domain.model.OwnerProfile
 import com.mywidgets.app.domain.model.QuickLaunchShortcut
 import com.mywidgets.app.domain.model.QuickNote
 import com.mywidgets.app.domain.model.TodoItem
+import com.mywidgets.app.domain.model.WaterTrackerState
 import com.mywidgets.app.domain.model.WeatherSnapshot
+import com.mywidgets.app.domain.model.WidgetCornerStyle
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetPreset
 import com.mywidgets.app.domain.model.WidgetTheme
+import com.mywidgets.app.domain.model.WorldClockCity
 import com.mywidgets.app.domain.usecase.DateParser
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,6 +74,303 @@ class WidgetStore(context: Context) {
         private const val KEY_WEATHER_JSON = "weather_snapshot_json"
         private const val KEY_QUICK_LAUNCH_JSON = "quick_launch_json"
         private const val KEY_LAST_UPDATE_CHECK_MS = "last_auto_update_check_ms"
+        private const val KEY_CORNER_STYLE = "widget_corner_style"
+        private const val KEY_COMPACT_PADDING = "widget_compact_padding"
+        private const val KEY_USE_FAHRENHEIT = "use_fahrenheit"
+        private const val KEY_USE_12H_CLOCK = "use_12h_clock"
+        private const val KEY_WEEK_STARTS_SUNDAY = "week_starts_sunday"
+        private const val KEY_ENGINE_REFRESH_MODE = "engine_refresh_mode"
+        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+        private const val KEY_OWNER_PROFILE_JSON = "owner_profile_json"
+        private const val KEY_WATER_JSON = "water_tracker_json"
+        private const val KEY_WORLD_CLOCK_JSON = "world_clock_json"
+        private const val KEY_BREATHE_JSON = "breathe_box_json"
+        private const val KEY_MOOD_HISTORY_JSON = "mood_history_json"
+        private const val KEY_GOAL_SAVINGS_JSON = "goal_savings_json"
+    }
+
+    // --- Global Settings (v2.3.0) ---
+    fun getWidgetCornerStyle(): WidgetCornerStyle =
+        WidgetCornerStyle.fromId(prefs.getString(KEY_CORNER_STYLE, WidgetCornerStyle.STANDARD.id))
+
+    fun setWidgetCornerStyle(style: WidgetCornerStyle) {
+        prefs.edit().putString(KEY_CORNER_STYLE, style.id).apply()
+    }
+
+    fun isCompactWidgetPadding(): Boolean = prefs.getBoolean(KEY_COMPACT_PADDING, false)
+
+    fun setCompactWidgetPadding(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_COMPACT_PADDING, enabled).apply()
+    }
+
+    fun isUseFahrenheit(): Boolean = prefs.getBoolean(KEY_USE_FAHRENHEIT, false)
+
+    fun setUseFahrenheit(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_FAHRENHEIT, enabled).apply()
+    }
+
+    fun isUse12HourClock(): Boolean = prefs.getBoolean(KEY_USE_12H_CLOCK, false)
+
+    fun setUse12HourClock(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_12H_CLOCK, enabled).apply()
+    }
+
+    fun isWeekStartsSunday(): Boolean = prefs.getBoolean(KEY_WEEK_STARTS_SUNDAY, false)
+
+    fun setWeekStartsSunday(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WEEK_STARTS_SUNDAY, enabled).apply()
+    }
+
+    fun getEngineRefreshMode(): EngineRefreshMode =
+        EngineRefreshMode.fromId(prefs.getString(KEY_ENGINE_REFRESH_MODE, EngineRefreshMode.BALANCED.id))
+
+    fun setEngineRefreshMode(mode: EngineRefreshMode) {
+        prefs.edit().putString(KEY_ENGINE_REFRESH_MODE, mode.id).apply()
+    }
+
+    fun isAutoCheckUpdates(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply()
+    }
+
+    fun resetSettingsToDefaults() {
+        prefs.edit()
+            .putString(KEY_APP_THEME_MODE, AppThemeMode.AUTO.id)
+            .putString(KEY_CORNER_STYLE, WidgetCornerStyle.STANDARD.id)
+            .putBoolean(KEY_COMPACT_PADDING, false)
+            .putBoolean(KEY_USE_FAHRENHEIT, false)
+            .putBoolean(KEY_USE_12H_CLOCK, false)
+            .putBoolean(KEY_WEEK_STARTS_SUNDAY, false)
+            .putString(KEY_ENGINE_REFRESH_MODE, EngineRefreshMode.BALANCED.id)
+            .putBoolean(KEY_AUTO_CHECK_UPDATES, true)
+            .putBoolean(KEY_BG_ENGINE_ENABLED, true)
+            .apply()
+    }
+
+    // --- Owner Profile («Обо мне» / Визитка) ---
+    fun getOwnerProfile(): OwnerProfile {
+        val raw = prefs.getString(KEY_OWNER_PROFILE_JSON, null) ?: return OwnerProfile()
+        return runCatching {
+            val o = JSONObject(raw)
+            OwnerProfile(
+                name = o.optString("name", "Mark").ifBlank { "Mark" },
+                handle = o.optString("handle", "@blinoed-UWU"),
+                bio = o.optString("bio", "Создатель MyWidgets"),
+                contact = o.optString("contact", "github.com/blinoed-UWU"),
+                emergencyNote = o.optString("emergencyNote", "")
+            )
+        }.getOrElse { OwnerProfile() }
+    }
+
+    fun saveOwnerProfile(profile: OwnerProfile) {
+        val o = JSONObject().apply {
+            put("name", profile.name.trim().ifBlank { "Mark" })
+            put("handle", profile.handle.trim())
+            put("bio", profile.bio.trim())
+            put("contact", profile.contact.trim())
+            put("emergencyNote", profile.emergencyNote.trim())
+        }
+        prefs.edit().putString(KEY_OWNER_PROFILE_JSON, o.toString()).apply()
+    }
+
+    // --- Water Tracker (auto-resets at midnight) ---
+    fun getWaterState(today: LocalDate = LocalDate.now()): WaterTrackerState {
+        val todayStr = today.toString()
+        val raw = prefs.getString(KEY_WATER_JSON, null)
+            ?: return WaterTrackerState(currentMl = 750, goalMl = 2000, stepMl = 250, dateIso = todayStr)
+        return runCatching {
+            val o = JSONObject(raw)
+            val savedDate = o.optString("dateIso", todayStr)
+            val goal = o.optInt("goalMl", 2000).coerceIn(500, 10000)
+            val step = o.optInt("stepMl", 250).coerceIn(50, 1000)
+            val cur = if (savedDate == todayStr) o.optInt("currentMl", 0).coerceAtLeast(0) else 0
+            val result = WaterTrackerState(currentMl = cur, goalMl = goal, stepMl = step, dateIso = todayStr)
+            if (savedDate != todayStr) saveWaterState(result)
+            result
+        }.getOrElse { WaterTrackerState(currentMl = 0, goalMl = 2000, stepMl = 250, dateIso = todayStr) }
+    }
+
+    private fun saveWaterState(state: WaterTrackerState) {
+        val o = JSONObject().apply {
+            put("currentMl", state.currentMl.coerceAtLeast(0))
+            put("goalMl", state.goalMl.coerceIn(500, 10000))
+            put("stepMl", state.stepMl.coerceIn(50, 1000))
+            put("dateIso", state.dateIso)
+        }
+        prefs.edit().putString(KEY_WATER_JSON, o.toString()).apply()
+    }
+
+    fun addWaterMl(delta: Int, today: LocalDate = LocalDate.now()): WaterTrackerState {
+        val cur = getWaterState(today)
+        val updated = cur.copy(currentMl = (cur.currentMl + delta).coerceIn(0, 20000), dateIso = today.toString())
+        saveWaterState(updated)
+        return updated
+    }
+
+    fun saveWaterConfig(goalMl: Int, stepMl: Int, today: LocalDate = LocalDate.now()) {
+        val cur = getWaterState(today)
+        saveWaterState(cur.copy(goalMl = goalMl.coerceIn(500, 10000), stepMl = stepMl.coerceIn(50, 1000)))
+    }
+
+    fun resetWaterToday(today: LocalDate = LocalDate.now()) {
+        val cur = getWaterState(today)
+        saveWaterState(cur.copy(currentMl = 0, dateIso = today.toString()))
+    }
+
+    // --- World Clock ---
+    private fun defaultWorldClockCities(): List<WorldClockCity> = listOf(
+        WorldClockCity("Москва", "Europe/Moscow"),
+        WorldClockCity("Лондон", "Europe/London"),
+        WorldClockCity("Токио", "Asia/Tokyo")
+    )
+
+    fun getWorldClockCities(): List<WorldClockCity> {
+        val raw = prefs.getString(KEY_WORLD_CLOCK_JSON, null) ?: return defaultWorldClockCities()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val parsed = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val label = o.optString("label").ifBlank { return@mapNotNull null }
+                val zoneId = o.optString("zoneId").ifBlank { return@mapNotNull null }
+                WorldClockCity(label, zoneId)
+            }
+            if (parsed.isEmpty()) defaultWorldClockCities() else parsed.take(3)
+        }.getOrElse { defaultWorldClockCities() }
+    }
+
+    fun saveWorldClockCities(list: List<WorldClockCity>) {
+        val toSave = list.ifEmpty { defaultWorldClockCities() }.take(3)
+        val arr = JSONArray()
+        toSave.forEach { c ->
+            arr.put(JSONObject().apply {
+                put("label", c.label)
+                put("zoneId", c.zoneId)
+            })
+        }
+        prefs.edit().putString(KEY_WORLD_CLOCK_JSON, arr.toString()).apply()
+    }
+
+    fun cycleWorldClockPrimary() {
+        val list = getWorldClockCities()
+        if (list.size <= 1) return
+        saveWorldClockCities(list.drop(1) + list.first())
+    }
+
+    // --- Breathe 4-4-4 Box Breathing ---
+    fun getBreatheState(today: LocalDate = LocalDate.now()): BreatheState {
+        val todayStr = today.toString()
+        val raw = prefs.getString(KEY_BREATHE_JSON, null) ?: return BreatheState(dateIso = todayStr)
+        return runCatching {
+            val o = JSONObject(raw)
+            val savedDate = o.optString("dateIso", todayStr)
+            val cycles = if (savedDate == todayStr) o.optInt("cyclesToday", 0).coerceAtLeast(0) else 0
+            BreatheState(
+                active = o.optBoolean("active", false),
+                phaseIndex = o.optInt("phaseIndex", 0).coerceIn(0, 3),
+                cyclesToday = cycles,
+                dateIso = todayStr
+            )
+        }.getOrElse { BreatheState(dateIso = todayStr) }
+    }
+
+    private fun saveBreatheState(state: BreatheState) {
+        val o = JSONObject().apply {
+            put("active", state.active)
+            put("phaseIndex", state.phaseIndex.coerceIn(0, 3))
+            put("cyclesToday", state.cyclesToday.coerceAtLeast(0))
+            put("dateIso", state.dateIso)
+        }
+        prefs.edit().putString(KEY_BREATHE_JSON, o.toString()).apply()
+    }
+
+    fun toggleBreatheActive(today: LocalDate = LocalDate.now()): BreatheState {
+        val cur = getBreatheState(today)
+        val next = if (!cur.active) {
+            cur.copy(active = true, phaseIndex = 0, dateIso = today.toString())
+        } else {
+            cur.copy(active = false, dateIso = today.toString())
+        }
+        saveBreatheState(next)
+        return next
+    }
+
+    fun advanceBreathePhase(today: LocalDate = LocalDate.now()): BreatheState {
+        val cur = getBreatheState(today)
+        val nextPhase = (cur.phaseIndex + 1) % 4
+        val nextCycles = if (nextPhase == 0) cur.cyclesToday + 1 else cur.cyclesToday
+        val next = cur.copy(phaseIndex = nextPhase, cyclesToday = nextCycles, dateIso = today.toString())
+        saveBreatheState(next)
+        return next
+    }
+
+    // --- Mood Check-In ---
+    fun getMoodHistory(): List<MoodEntry> {
+        val raw = prefs.getString(KEY_MOOD_HISTORY_JSON, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val dateIso = o.optString("dateIso").ifBlank { return@mapNotNull null }
+                val mood = MoodLevel.fromId(o.optString("moodId")) ?: return@mapNotNull null
+                MoodEntry(dateIso, mood)
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    private fun saveMoodHistory(entries: List<MoodEntry>) {
+        val arr = JSONArray()
+        entries.takeLast(60).forEach { e ->
+            arr.put(JSONObject().apply {
+                put("dateIso", e.dateIso)
+                put("moodId", e.mood.id)
+            })
+        }
+        prefs.edit().putString(KEY_MOOD_HISTORY_JSON, arr.toString()).apply()
+    }
+
+    fun setTodayMood(mood: MoodLevel, today: LocalDate = LocalDate.now()) {
+        val todayStr = today.toString()
+        val list = getMoodHistory().filterNot { it.dateIso == todayStr } + MoodEntry(todayStr, mood)
+        saveMoodHistory(list.sortedBy { it.dateIso })
+    }
+
+    fun getTodayMood(today: LocalDate = LocalDate.now()): MoodLevel? {
+        val todayStr = today.toString()
+        return getMoodHistory().find { it.dateIso == todayStr }?.mood
+    }
+
+    // --- Goal / Savings Tracker ---
+    fun getGoalSavings(): GoalSavingsState {
+        val raw = prefs.getString(KEY_GOAL_SAVINGS_JSON, null) ?: return GoalSavingsState()
+        return runCatching {
+            val o = JSONObject(raw)
+            GoalSavingsState(
+                title = o.optString("title", "Новая цель").ifBlank { "Новая цель" },
+                currentAmount = o.optLong("currentAmount", 12500L).coerceAtLeast(0L),
+                targetAmount = o.optLong("targetAmount", 25000L).coerceAtLeast(1L),
+                stepAmount = o.optLong("stepAmount", 500L).coerceAtLeast(1L),
+                currency = o.optString("currency", "₽").ifBlank { "₽" }
+            )
+        }.getOrElse { GoalSavingsState() }
+    }
+
+    fun saveGoalSavings(state: GoalSavingsState) {
+        val o = JSONObject().apply {
+            put("title", state.title.trim().ifBlank { "Цель" })
+            put("currentAmount", state.currentAmount.coerceAtLeast(0L))
+            put("targetAmount", state.targetAmount.coerceAtLeast(1L))
+            put("stepAmount", state.stepAmount.coerceAtLeast(1L))
+            put("currency", state.currency.trim().ifBlank { "₽" })
+        }
+        prefs.edit().putString(KEY_GOAL_SAVINGS_JSON, o.toString()).apply()
+    }
+
+    fun adjustGoalSavings(delta: Long): GoalSavingsState {
+        val cur = getGoalSavings()
+        val updated = cur.copy(currentAmount = (cur.currentAmount + delta).coerceAtLeast(0L))
+        saveGoalSavings(updated)
+        return updated
     }
 
     // --- Auto Update Throttle ---
@@ -848,15 +1154,71 @@ class WidgetStore(context: Context) {
     // --- Full JSON Backup & Restore ---
     fun exportAllToJson(): String {
         val root = JSONObject()
-        root.put("formatVersion", 2)
+        root.put("formatVersion", 3)
         root.put("appThemeMode", getAppThemeMode().id)
         root.put("bgEngineEnabled", isBackgroundEngineEnabled())
+        root.put("cornerStyle", getWidgetCornerStyle().id)
+        root.put("compactWidgetPadding", isCompactWidgetPadding())
+        root.put("useFahrenheit", isUseFahrenheit())
+        root.put("use12HourClock", isUse12HourClock())
+        root.put("weekStartsSunday", isWeekStartsSunday())
+        root.put("engineRefreshMode", getEngineRefreshMode().id)
+        root.put("autoCheckUpdates", isAutoCheckUpdates())
         root.put("asciiShape", getAsciiShape().id)
         root.put("scheduleSyncUrl", getScheduleSyncUrl())
         root.put("focusTaskTitle", getFocusTask().title)
         root.put("focusTaskDone", getFocusTask().done)
         root.put("counterLabel", getQuickCounterLabel())
         root.put("counterValue", getQuickCounterValue())
+
+        val op = getOwnerProfile()
+        root.put(
+            "ownerProfile",
+            JSONObject().apply {
+                put("name", op.name)
+                put("handle", op.handle)
+                put("bio", op.bio)
+                put("contact", op.contact)
+                put("emergencyNote", op.emergencyNote)
+            }
+        )
+        val wt = getWaterState()
+        root.put(
+            "water",
+            JSONObject().apply {
+                put("currentMl", wt.currentMl)
+                put("goalMl", wt.goalMl)
+                put("stepMl", wt.stepMl)
+                put("dateIso", wt.dateIso)
+            }
+        )
+        val wcArr = JSONArray()
+        getWorldClockCities().forEach { c ->
+            wcArr.put(JSONObject().apply {
+                put("label", c.label)
+                put("zoneId", c.zoneId)
+            })
+        }
+        root.put("worldClock", wcArr)
+        val mhArr = JSONArray()
+        getMoodHistory().forEach { m ->
+            mhArr.put(JSONObject().apply {
+                put("dateIso", m.dateIso)
+                put("moodId", m.mood.id)
+            })
+        }
+        root.put("moodHistory", mhArr)
+        val gs = getGoalSavings()
+        root.put(
+            "goalSavings",
+            JSONObject().apply {
+                put("title", gs.title)
+                put("currentAmount", gs.currentAmount)
+                put("targetAmount", gs.targetAmount)
+                put("stepAmount", gs.stepAmount)
+                put("currency", gs.currency)
+            }
+        )
 
         val themesObj = JSONObject()
         WidgetKind.entries.forEach { k -> themesObj.put(k.id, getWidgetTheme(k).id) }
@@ -921,7 +1283,64 @@ class WidgetStore(context: Context) {
 
         setAppThemeMode(AppThemeMode.fromId(root.optString("appThemeMode")))
         setBackgroundEngineEnabled(root.optBoolean("bgEngineEnabled", true))
+        if (root.has("cornerStyle")) setWidgetCornerStyle(WidgetCornerStyle.fromId(root.optString("cornerStyle")))
+        if (root.has("compactWidgetPadding")) setCompactWidgetPadding(root.optBoolean("compactWidgetPadding", false))
+        if (root.has("useFahrenheit")) setUseFahrenheit(root.optBoolean("useFahrenheit", false))
+        if (root.has("use12HourClock")) setUse12HourClock(root.optBoolean("use12HourClock", false))
+        if (root.has("weekStartsSunday")) setWeekStartsSunday(root.optBoolean("weekStartsSunday", false))
+        if (root.has("engineRefreshMode")) setEngineRefreshMode(EngineRefreshMode.fromId(root.optString("engineRefreshMode")))
+        if (root.has("autoCheckUpdates")) setAutoCheckUpdates(root.optBoolean("autoCheckUpdates", true))
         setAsciiShape(AsciiShape.fromId(root.optString("asciiShape")))
+        root.optJSONObject("ownerProfile")?.let { o ->
+            saveOwnerProfile(
+                OwnerProfile(
+                    name = o.optString("name", "Mark"),
+                    handle = o.optString("handle", "@blinoed-UWU"),
+                    bio = o.optString("bio", "Создатель MyWidgets"),
+                    contact = o.optString("contact", "github.com/blinoed-UWU"),
+                    emergencyNote = o.optString("emergencyNote", "")
+                )
+            )
+        }
+        root.optJSONObject("water")?.let { w ->
+            saveWaterState(
+                WaterTrackerState(
+                    currentMl = w.optInt("currentMl", 0),
+                    goalMl = w.optInt("goalMl", 2000),
+                    stepMl = w.optInt("stepMl", 250),
+                    dateIso = w.optString("dateIso", LocalDate.now().toString())
+                )
+            )
+        }
+        root.optJSONArray("worldClock")?.let { arr ->
+            val cities = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val label = o.optString("label").ifBlank { return@mapNotNull null }
+                val zoneId = o.optString("zoneId").ifBlank { return@mapNotNull null }
+                WorldClockCity(label, zoneId)
+            }
+            if (cities.isNotEmpty()) saveWorldClockCities(cities)
+        }
+        root.optJSONArray("moodHistory")?.let { arr ->
+            val entries = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val dateIso = o.optString("dateIso").ifBlank { return@mapNotNull null }
+                val mood = MoodLevel.fromId(o.optString("moodId")) ?: return@mapNotNull null
+                MoodEntry(dateIso, mood)
+            }
+            saveMoodHistory(entries)
+        }
+        root.optJSONObject("goalSavings")?.let { g ->
+            saveGoalSavings(
+                GoalSavingsState(
+                    title = g.optString("title", "Новая цель"),
+                    currentAmount = g.optLong("currentAmount", 0L),
+                    targetAmount = g.optLong("targetAmount", 25000L),
+                    stepAmount = g.optLong("stepAmount", 500L),
+                    currency = g.optString("currency", "₽")
+                )
+            )
+        }
         setScheduleSyncUrl(root.optString("scheduleSyncUrl", ""))
         saveFocusTask(
             FocusTask(

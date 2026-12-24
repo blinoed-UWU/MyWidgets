@@ -22,4 +22,10 @@
     <string name="widget_focus_timer_desc">Живой помодоро-таймер с обратным отсчётом по секундам</string>
     <string name="widget_quick_note_desc">Быстрая заметка или шпаргалка на главном экране</string>
     <string name="widget_custom_script_desc">Живой виджет, работающий на вашем Python-скрипте</string>
+    <string name="widget_water_tracker_desc">Дневная норма воды (+250/+500 мл) с автосбросом в полночь</string>
+    <string name="widget_world_clock_desc">Живое время сразу в 3 часовых поясах мира</string>
+    <string name="widget_breathe_box_desc">Антистресс-практика квадратного дыхания 4-4-4 прямо на экране</string>
+    <string name="widget_mood_checkin_desc">Отметка настроения в одно касание и полоса последних 7 дней</string>
+    <string name="widget_goal_savings_desc">Прогресс накоплений или числовой цели с быстрым шагом</string>
+    <string name="widget_owner_card_desc">Визитка владельца: имя, статус, контакт и ICE-пометка</string>
 </resources>

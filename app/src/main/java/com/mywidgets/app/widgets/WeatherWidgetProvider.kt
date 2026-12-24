@@ -84,12 +84,13 @@ class WeatherWidgetProvider : BaseWidgetProvider() {
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)
 
             val hasData = weather.updatedAtEpochMs > 0L
+            val useF = store.isUseFahrenheit()
             val tempText = if (hasData) {
-                "${WeatherCodeMapper.formatTemperature(weather.temperatureC)} $symbol"
+                "${WeatherCodeMapper.formatTemperature(weather.temperatureC, useF)} $symbol"
             } else {
                 "—° $symbol"
             }
-            val feels = WeatherCodeMapper.formatTemperature(weather.feelsLikeC)
+            val feels = WeatherCodeMapper.formatTemperature(weather.feelsLikeC, useF)
             val wind = weather.windSpeedMs.roundToInt()
             val fullDetails = if (hasData) "$condition · Ощущ. $feels · $wind м/с" else "Нажмите ↻ для загрузки"
             val shortDetails = if (hasData) "$condition · $wind м/с" else "Нажмите ↻"

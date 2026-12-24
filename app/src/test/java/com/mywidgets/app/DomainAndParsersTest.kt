@@ -3,9 +3,13 @@ package com.mywidgets.app
 import com.mywidgets.app.data.remote.GitHubUpdater
 import com.mywidgets.app.data.remote.ScheduleSyncClient
 import com.mywidgets.app.data.remote.WeatherCodeMapper
+import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.domain.model.AsciiShape
+import com.mywidgets.app.domain.model.EngineRefreshMode
 import com.mywidgets.app.domain.model.FocusTimerState
 import com.mywidgets.app.domain.model.Lesson
+import com.mywidgets.app.domain.model.MoodLevel
+import com.mywidgets.app.domain.model.WidgetCornerStyle
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetLayoutTier
 import com.mywidgets.app.domain.model.WidgetSizeClassifier
@@ -369,14 +373,22 @@ class DomainAndParsersTest {
     // 8. WeatherCodeMapper, MonthMatrixFormatter (full/compact/narrow/micro), FocusTimerState & Catalog count
     @Test
     fun weatherMapper_monthMatrix_focusTimerAndWidgetCatalogWorkAccurately() {
-        assertEquals(21, WidgetKind.entries.size)
+        assertEquals(27, WidgetKind.entries.size)
         assertTrue(WidgetKind.entries.contains(WidgetKind.SMART_BRIEF))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.WATER_TRACKER))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.WORLD_CLOCK))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.BREATHE_BOX))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.MOOD_CHECKIN))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.GOAL_SAVINGS))
+        assertTrue(WidgetKind.entries.contains(WidgetKind.OWNER_CARD))
 
         assertEquals("☀" to "Ясно", WeatherCodeMapper.describe(0))
         assertEquals("🌧" to "Дождь", WeatherCodeMapper.describe(61))
         assertEquals("❄" to "Снег", WeatherCodeMapper.describe(73))
         assertEquals("+5°", WeatherCodeMapper.formatTemperature(5.2))
         assertEquals("-3°", WeatherCodeMapper.formatTemperature(-3.1))
+        assertEquals("32°F", WeatherCodeMapper.formatTemperature(0.0, useFahrenheit = true))
+        assertEquals("68°F", WeatherCodeMapper.formatTemperature(20.0, useFahrenheit = true))
 
         val leapFeb = MonthMatrixFormatter.build(LocalDate.of(2028, 2, 15))
         assertEquals(29, leapFeb.daysTotal)
@@ -413,12 +425,19 @@ class DomainAndParsersTest {
         assertEquals(5, FocusTimerWidgetProvider.nextDurationMinutes(60))
     }
 
-    // 9. WidgetTheme catalog includes OLED Black, Frosted Glass ("blur" compat) & Liquid Glass
+    // 9. WidgetTheme (10 themes), AppThemeMode (incl. OLED) & v2.3.0 settings/model helpers
     @Test
-    fun widgetThemes_includeOledFrostedAndLiquidGlassWithBackwardCompat() {
+    fun widgetThemes_includeAllTenThemesWithBackwardCompatAndSettingsModels() {
         val ids = WidgetTheme.entries.map { it.id }
-        assertEquals(listOf("auto", "light", "dark", "oled", "blur", "liquid_glass"), ids)
+        assertEquals(
+            listOf("auto", "light", "dark", "oled", "mono_ink", "paper", "nord", "emerald", "blur", "liquid_glass"),
+            ids
+        )
         assertEquals(WidgetTheme.OLED, WidgetTheme.fromId("oled"))
+        assertEquals(WidgetTheme.MONO_INK, WidgetTheme.fromId("mono_ink"))
+        assertEquals(WidgetTheme.PAPER, WidgetTheme.fromId("paper"))
+        assertEquals(WidgetTheme.NORD, WidgetTheme.fromId("nord"))
+        assertEquals(WidgetTheme.EMERALD, WidgetTheme.fromId("emerald"))
         assertEquals(WidgetTheme.BLUR, WidgetTheme.fromId("blur"))
         assertEquals(WidgetTheme.LIQUID_GLASS, WidgetTheme.fromId("liquid_glass"))
         assertEquals(WidgetTheme.AUTO, WidgetTheme.fromId("unknown_theme"))
@@ -426,5 +445,31 @@ class DomainAndParsersTest {
         assertEquals("Чёрный", WidgetTheme.OLED.label)
         assertEquals("Матовое стекло", WidgetTheme.BLUR.label)
         assertEquals("Liquid Glass", WidgetTheme.LIQUID_GLASS.label)
+
+        assertEquals(AppThemeMode.OLED, AppThemeMode.fromId("oled"))
+        assertEquals(listOf("auto", "light", "dark", "oled"), AppThemeMode.entries.map { it.id })
+        assertEquals(WidgetCornerStyle.SHARP, WidgetCornerStyle.fromId("sharp"))
+        assertEquals(WidgetCornerStyle.STANDARD, WidgetCornerStyle.fromId("bad"))
+        assertEquals(EngineRefreshMode.LIVE, EngineRefreshMode.fromId("live"))
+        assertEquals(EngineRefreshMode.BALANCED, EngineRefreshMode.fromId(null))
+        assertEquals(MoodLevel.FLOW, MoodLevel.fromId("flow"))
+        assertNull(MoodLevel.fromId("unknown"))
+
+        // MonthMatrix Sunday-first offset differs from Monday-first for 2026-12-01 (Tuesday)
+        val monGrid = MonthMatrixFormatter.build(LocalDate.of(2026, 12, 1), weekStartsSunday = false).fullGrid
+        val sunGrid = MonthMatrixFormatter.build(LocalDate.of(2026, 12, 1), weekStartsSunday = true).fullGrid
+        assertNotEquals(monGrid, sunGrid)
+
+        // Python DSL exposes owner, owner_bio, water_ml
+        val res = RunCustomWidgetScriptUseCase()(
+            code = """
+                title = f"{owner}"
+                body = f"{owner_bio} · {water_ml} мл"
+            """.trimIndent(),
+            ctx = ScriptContext(ownerName = "Mark", ownerBio = "Dev", waterMl = 1250)
+        )
+        assertNull(res.error)
+        assertEquals("Mark", res.title)
+        assertEquals("Dev · 1250 мл", res.body)
     }
 }

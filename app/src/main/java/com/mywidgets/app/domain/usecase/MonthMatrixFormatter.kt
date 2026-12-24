@@ -21,11 +21,15 @@ object MonthMatrixFormatter {
     private val monthTitleFmt = DateTimeFormatter.ofPattern("LLLL yyyy", Locale("ru"))
     private val shortMonthFmt = DateTimeFormatter.ofPattern("LLL", Locale("ru"))
 
-    fun build(today: LocalDate = LocalDate.now()): MonthMatrixResult {
+    fun build(today: LocalDate = LocalDate.now(), weekStartsSunday: Boolean = false): MonthMatrixResult {
         val totalDays = today.lengthOfMonth()
         val passed = today.dayOfMonth
         val left = (totalDays - passed).coerceAtLeast(0)
-        val firstDowOffset = today.withDayOfMonth(1).dayOfWeek.value - 1 // 0=Mon..6=Sun
+        val firstDowOffset = if (weekStartsSunday) {
+            today.withDayOfMonth(1).dayOfWeek.value % 7 // 0=Sun..6=Sat
+        } else {
+            today.withDayOfMonth(1).dayOfWeek.value - 1 // 0=Mon..6=Sun
+        }
 
         val cells = mutableListOf<String>()
         repeat(firstDowOffset) { cells.add(" ") }

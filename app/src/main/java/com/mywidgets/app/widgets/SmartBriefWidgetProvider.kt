@@ -51,12 +51,13 @@ class SmartBriefWidgetProvider : BaseWidgetProvider() {
             val weather = store.getWeather()
             val (symbol, _) = WeatherCodeMapper.describe(weather.weatherCode)
             val hasWeather = weather.updatedAtEpochMs > 0L
+            val useF = store.isUseFahrenheit()
             val weatherPill = if (hasWeather) {
-                "${WeatherCodeMapper.formatTemperature(weather.temperatureC)} $symbol"
+                "${WeatherCodeMapper.formatTemperature(weather.temperatureC, useF)} $symbol"
             } else {
                 symbol
             }
-            val weatherMicro = if (hasWeather) WeatherCodeMapper.formatTemperature(weather.temperatureC) else symbol
+            val weatherMicro = if (hasWeather) WeatherCodeMapper.formatTemperature(weather.temperatureC, useF) else symbol
 
             val openTodos = store.getTodos().count { !it.done }
             val bs = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

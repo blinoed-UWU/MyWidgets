@@ -52,7 +52,13 @@
     { id: "countdown", title: "Обратный отсчёт", sub: "Дни до важного события", cat: "productivity" },
     { id: "focus_timer", title: "Фокус-таймер", sub: "Живой помодоро-таймер по секундам", cat: "study" },
     { id: "quick_note", title: "Быстрая заметка", sub: "Шпаргалка с переключением", cat: "study" },
-    { id: "custom_python", title: "Python-виджет", sub: "Живой скрипт на Python DSL", cat: "design" }
+    { id: "custom_python", title: "Python-виджет", sub: "Живой скрипт на Python DSL", cat: "design" },
+    { id: "water_tracker", title: "Трекер воды", sub: "Дневная норма воды (+250/+500 мл)", cat: "life" },
+    { id: "world_clock", title: "Мировое время", sub: "Время в 3 часовых поясах мира", cat: "weather_time" },
+    { id: "breathe_box", title: "Дыхание 4-4-4", sub: "Антистресс-практика квадратного дыхания", cat: "life" },
+    { id: "mood_checkin", title: "Настроение дня", sub: "Отметка состояния и полоса 7 дней", cat: "life" },
+    { id: "goal_savings", title: "Копилка и цель", sub: "Прогресс накоплений с быстрым шагом", cat: "life" },
+    { id: "owner_card", title: "Визитка / Обо мне", sub: "Имя, статус, контакт и ICE-пометка", cat: "life" }
   ];
 
   // Shared reactive state
@@ -112,7 +118,20 @@
       'if hour < 12:\n    title = "Доброе утро"\nelif hour < 18:\n    title = f"Урок: {next_lesson}"\nelse:\n    title = f"Вечер · {city}"\nbody = f"День {day_progress}% · {temp} · Заряд {battery}%"\nbadge = f"{lessons_left} ур."\nfooter = f"{weekday}, {time}"',
     customPreset: {
       bg: "", primary: "", secondary: "", accent: "", text: ""
-    }
+    },
+    useFahrenheit: false,
+    use12h: false,
+    cornerRadius: 22,
+    ownerProfile: { name: "Mark", handle: "@blinoed-UWU", bio: "Создатель MyWidgets", contact: "github.com/blinoed-UWU" },
+    water: { currentMl: 750, goalMl: 2000, stepMl: 250 },
+    worldClock: [
+      { label: "Москва", tz: "Europe/Moscow" },
+      { label: "Лондон", tz: "Europe/London" },
+      { label: "Токио", tz: "Asia/Tokyo" }
+    ],
+    breathe: { active: false, phaseIdx: 0, cycles: 1 },
+    mood: { today: "great", history: ["great", "ok", "flow", "great", "tired", "ok", "great"] },
+    goal: { title: "Новая цель", current: 12500, target: 25000, step: 500, currency: "₽" }
   };
 
   // --- 3D ASCII Renderer (20x9 Z-buffer) ---
@@ -423,7 +442,8 @@
     const monthPct = Math.round((now.getDate() / daysInMonth) * 100);
     const ls = getLessonSummary();
     const city = CITIES[state.cityIdx];
-    const tempStr = `${city.temp > 0 ? "+" : ""}${city.temp}°`;
+    const fmtTemp = (c) => state.useFahrenheit ? `${Math.round(c * 9 / 5 + 32)}°F` : `${c > 0 ? "+" : ""}${c}°`;
+    const tempStr = fmtTemp(city.temp);
     const is1x1 = size === "1x1", is4x1 = size === "4x1", is1x2 = size === "1x2", is2x2 = size === "2x2";
 
     let inner = "";
@@ -661,9 +681,72 @@
           ${out.footer && !is1x1 && !is4x1 ? `<div class="mw-label" style="color:var(--w-acc)">${esc(out.footer)}</div>` : ""}`;
         break;
       }
+      case "water_tracker": {
+        const w = state.water;
+        const pct = Math.min(100, Math.round((w.currentMl / Math.max(1, w.goalMl)) * 100));
+        inner = `<div class="mw-row">${!is1x1 ? `<span class="mw-label">Вода сегодня</span>` : ""}<span class="mw-pill">${pct}%</span></div>
+          <div class="mw-big" style="font-size:${is1x1 ? 19 : 22}px">${is1x1 || is1x2 ? w.currentMl + " мл" : w.currentMl + " / " + w.goalMl + " мл"}</div>
+          <div class="mw-progress"><span style="width:${pct}%"></span></div>
+          ${!is1x1 ? `<div class="mw-row" style="justify-content:flex-start;gap:5px"><button type="button" class="mw-btn" data-action="water-minus">−</button><button type="button" class="mw-btn" data-action="water-step">+${w.stepMl}</button>${!is1x2 ? `<button type="button" class="mw-btn-ghost" data-action="water-big">+500</button>` : ""}</div>` : ""}`;
+        break;
+      }
+      case "world_clock": {
+        const fmt = (tz) => {
+          try {
+            return new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", hour12: state.use12h, timeZone: tz }).format(now);
+          } catch (_) { return timeStr; }
+        };
+        const rows = state.worldClock.map((c) => `${c.label} · ${fmt(c.tz)}`);
+        if (is4x1) {
+          inner = `<div class="mw-row"><span class="mw-label">Мировое время</span><button type="button" class="mw-btn" data-action="wc-cycle">↻</button></div>
+            <div class="mw-sub" style="color:var(--w-fg);font-weight:600">${rows.map(esc).join("  |  ")}</div>`;
+        } else {
+          inner = `${!is1x1 ? `<div class="mw-row"><span class="mw-label">Мировое время</span><button type="button" class="mw-btn" data-action="wc-cycle">↻</button></div>` : `<span class="mw-label">${esc(state.worldClock[0].label)}</span>`}
+            ${rows.slice(0, is1x1 ? 1 : 3).map((r, i) => `<div class="${i === 0 ? "mw-title" : "mw-sub"}" style="font-size:${i === 0 ? (is1x1 ? 13 : 14) : 11.5}px">${esc(i === 0 && is1x1 ? fmt(state.worldClock[0].tz) : r)}</div>`).join("")}`;
+        }
+        break;
+      }
+      case "breathe_box": {
+        const phases = ["Вдох · 4с", "Пауза · 4с", "Выдох · 4с", "Пауза · 4с"];
+        const dots = [0, 1, 2, 3].map((i) => (i < state.breathe.phaseIdx ? "●" : i === state.breathe.phaseIdx ? "◉" : "○")).join(" ");
+        inner = `<div class="mw-row">${!is1x1 ? `<span class="mw-label">Дыхание 4-4-4</span>` : ""}<span class="mw-pill">Ц: ${state.breathe.cycles}</span></div>
+          <div class="mw-title" style="font-size:${is1x1 ? 13 : 17}px">${phases[state.breathe.phaseIdx]}</div>
+          <div class="mw-sub" style="color:var(--w-acc);font-weight:700">${dots}</div>
+          ${!is1x1 ? `<div class="mw-row" style="justify-content:flex-start;gap:6px"><button type="button" class="mw-btn" data-action="breathe-toggle">${state.breathe.active ? "Пауза" : "Старт"}</button><button type="button" class="mw-btn-ghost" data-action="breathe-next">Шаг →</button></div>` : ""}`;
+        break;
+      }
+      case "mood_checkin": {
+        const map = { great: ["☀", "Отлично"], ok: ["◔", "Норм"], tired: ["☁", "Устал"], flow: ["⚡", "В потоке"] };
+        const cur = map[state.mood.today] || map.great;
+        const btns = Object.entries(map).map(([k, [sym]]) =>
+          `<button type="button" class="mw-btn" data-action="mood-set" data-mood="${k}" style="${state.mood.today === k ? "outline:1.5px solid var(--w-acc)" : ""}">${sym}</button>`
+        ).join("");
+        inner = `<div class="mw-row">${!is1x1 ? `<span class="mw-label">Настроение</span>` : ""}<span class="mw-pill">${cur[0]} ${is1x1 ? "" : cur[1]}</span></div>
+          <div class="mw-row" style="justify-content:flex-start;gap:5px">${is1x1 ? btns.split("</button>").slice(0, 2).join("</button>") + "</button>" : btns}</div>
+          ${!is1x1 && !is4x1 ? `<div class="mw-sub" style="text-align:center">${state.mood.history.map((m) => (map[m] || ["·"])[0]).join("  ")}</div>` : ""}`;
+        break;
+      }
+      case "goal_savings": {
+        const g = state.goal;
+        const pct = Math.min(100, Math.round((g.current / Math.max(1, g.target)) * 100));
+        const fmtN = (n) => n.toLocaleString("ru-RU");
+        inner = `<div class="mw-row">${!is1x1 ? `<span class="mw-label">${esc(g.title)}</span>` : ""}<span class="mw-pill">${pct}%</span></div>
+          <div class="mw-title" style="font-size:${is1x1 ? 13 : 16}px">${is1x1 || is1x2 ? fmtN(g.current) + " " + esc(g.currency) : fmtN(g.current) + " / " + fmtN(g.target) + " " + esc(g.currency)}</div>
+          <div class="mw-progress"><span style="width:${pct}%"></span></div>
+          ${!is1x1 ? `<div class="mw-row" style="justify-content:flex-start;gap:5px"><button type="button" class="mw-btn-ghost" data-action="goal-minus">−${fmtN(g.step)}</button><button type="button" class="mw-btn" data-action="goal-plus">+${fmtN(g.step)}</button></div>` : ""}`;
+        break;
+      }
+      case "owner_card": {
+        const op = state.ownerProfile;
+        inner = `${!is1x1 ? `<div class="mw-row"><span class="mw-label">Визитка</span><span class="mw-pill">${esc(op.handle)}</span></div>` : ""}
+          <div class="mw-title" style="font-size:${is1x1 ? 14 : 18}px">${esc(op.name)}</div>
+          <div class="mw-sub" style="white-space:normal">${esc(op.bio)}</div>
+          ${!is1x1 ? `<div class="mw-label" style="color:var(--w-acc)">${esc(op.contact)}</div>` : ""}`;
+        break;
+      }
     }
 
-    let customStyle = "";
+    let customStyle = state.cornerRadius && state.cornerRadius !== 22 ? `border-radius:${state.cornerRadius}px;` : "";
     if (o.preset) {
       if (o.preset.bg) customStyle += `--w-bg:${o.preset.bg};`;
       if (o.preset.primary) customStyle += `--w-fg:${o.preset.primary};`;

@@ -14,24 +14,32 @@ import android.widget.Toast
 import androidx.compose.runtime.Immutable
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.domain.model.AsciiShape
+import com.mywidgets.app.domain.model.BreatheState
 import com.mywidgets.app.domain.model.CountdownEvent
 import com.mywidgets.app.domain.model.CustomWidgetScript
 import com.mywidgets.app.domain.model.DayScheduleSummary
 import com.mywidgets.app.domain.model.FocusTask
 import com.mywidgets.app.domain.model.FocusTimerState
+import com.mywidgets.app.domain.model.GoalSavingsState
 import com.mywidgets.app.domain.model.HabitItem
+import com.mywidgets.app.domain.model.MoodLevel
 import com.mywidgets.app.domain.model.NextLessonSummary
+import com.mywidgets.app.domain.model.OwnerProfile
 import com.mywidgets.app.domain.model.QuickLaunchShortcut
 import com.mywidgets.app.domain.model.QuickNote
 import com.mywidgets.app.domain.model.TodoItem
+import com.mywidgets.app.domain.model.WaterTrackerState
 import com.mywidgets.app.domain.model.WeatherSnapshot
+import com.mywidgets.app.domain.model.WidgetCornerStyle
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetTheme
+import com.mywidgets.app.domain.model.WorldClockCity
 import com.mywidgets.app.domain.usecase.AsciiShapeRenderer
 import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
 import com.mywidgets.app.domain.usecase.MonthMatrixFormatter
 import com.mywidgets.app.widgets.AsciiShapeWidgetProvider
+import com.mywidgets.app.widgets.BreatheWidgetProvider
 import com.mywidgets.app.widgets.ClockWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
 import com.mywidgets.app.widgets.CustomScriptWidgetProvider
@@ -40,17 +48,22 @@ import com.mywidgets.app.widgets.DayProgressWidgetProvider
 import com.mywidgets.app.widgets.DeviceStatsWidgetProvider
 import com.mywidgets.app.widgets.FocusTaskWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
+import com.mywidgets.app.widgets.GoalSavingsWidgetProvider
 import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
 import com.mywidgets.app.widgets.MonthDotMatrixWidgetProvider
+import com.mywidgets.app.widgets.MoodCheckInWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
+import com.mywidgets.app.widgets.OwnerCardWidgetProvider
 import com.mywidgets.app.widgets.QuickCounterWidgetProvider
 import com.mywidgets.app.widgets.QuickLaunchWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
 import com.mywidgets.app.widgets.QuoteCalmWidgetProvider
 import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.TodoChecklistWidgetProvider
+import com.mywidgets.app.widgets.WaterTrackerWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import com.mywidgets.app.widgets.WeekStripWidgetProvider
+import com.mywidgets.app.widgets.WorldClockWidgetProvider
 import com.mywidgets.app.widgets.YearProgressWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -105,7 +118,17 @@ data class DashboardSnapshot(
     val timerState: FocusTimerState,
     val quickNote: QuickNote,
     val activeScript: CustomWidgetScript,
-    val bgEngineEnabled: Boolean
+    val bgEngineEnabled: Boolean,
+    val useFahrenheit: Boolean = false,
+    val use12HourClock: Boolean = false,
+    val cornerStyle: WidgetCornerStyle = WidgetCornerStyle.STANDARD,
+    val ownerProfile: OwnerProfile = OwnerProfile(),
+    val waterState: WaterTrackerState = WaterTrackerState(),
+    val worldClockCities: List<WorldClockCity> = emptyList(),
+    val breatheState: BreatheState = BreatheState(),
+    val todayMood: MoodLevel? = null,
+    val moodWeekStrip: String = "·  ·  ·  ·  ·  ·  ·",
+    val goalSavings: GoalSavingsState = GoalSavingsState()
 )
 
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
@@ -142,8 +165,10 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
         val target = DateParser.parseFlexibleDate(countdown.targetDateIso) ?: today.plusDays(7)
         val countdownDeltaDays = DateParser.computeDaysFrom(today, target)
 
-        val dow = today.dayOfWeek.value
-        val weekEntries = weekDaysRu.mapIndexed { idx, label ->
+        val sundayFirst = store.isWeekStartsSunday()
+        val orderedWeekDays = if (sundayFirst) listOf("Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб") else weekDaysRu
+        val dow = if (sundayFirst) (today.dayOfWeek.value % 7) + 1 else today.dayOfWeek.value
+        val weekEntries = orderedWeekDays.mapIndexed { idx, label ->
             if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
         }
         val strip = weekEntries.joinToString(" ")
@@ -152,9 +177,13 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
         val lessons = store.getLessons()
         val lessonUseCase = GetNextLessonUseCase()
         val nextLesson = lessonUseCase(lessons, now)
-        val monthMatrix = MonthMatrixFormatter.build(today)
+        val monthMatrix = MonthMatrixFormatter.build(today, weekStartsSunday = sundayFirst)
         val habit = store.getCurrentHabit()
         val allTodos = store.getTodos()
+        val moodMap = store.getMoodHistory().associateBy { it.dateIso }
+        val moodStrip = (6 downTo 0).joinToString("  ") { offset ->
+            moodMap[today.minusDays(offset.toLong()).toString()]?.mood?.symbol ?: "·"
+        }
 
         DashboardSnapshot(
             themes = WidgetKind.entries.associateWith { store.getWidgetTheme(it) },
@@ -202,7 +231,17 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
             timerState = store.getFocusTimerState(),
             quickNote = store.getCurrentQuickNote(),
             activeScript = store.getActiveScript(),
-            bgEngineEnabled = store.isBackgroundEngineEnabled()
+            bgEngineEnabled = store.isBackgroundEngineEnabled(),
+            useFahrenheit = store.isUseFahrenheit(),
+            use12HourClock = store.isUse12HourClock(),
+            cornerStyle = store.getWidgetCornerStyle(),
+            ownerProfile = store.getOwnerProfile(),
+            waterState = store.getWaterState(today),
+            worldClockCities = store.getWorldClockCities(),
+            breatheState = store.getBreatheState(today),
+            todayMood = moodMap[today.toString()]?.mood,
+            moodWeekStrip = moodStrip,
+            goalSavings = store.getGoalSavings()
         )
     }
 
@@ -228,6 +267,12 @@ fun providerClassFor(kind: WidgetKind): Class<out AppWidgetProvider> = when (kin
     WidgetKind.FOCUS_TIMER -> FocusTimerWidgetProvider::class.java
     WidgetKind.QUICK_NOTE -> QuickNoteWidgetProvider::class.java
     WidgetKind.CUSTOM_PYTHON -> CustomScriptWidgetProvider::class.java
+    WidgetKind.WATER_TRACKER -> WaterTrackerWidgetProvider::class.java
+    WidgetKind.WORLD_CLOCK -> WorldClockWidgetProvider::class.java
+    WidgetKind.BREATHE_BOX -> BreatheWidgetProvider::class.java
+    WidgetKind.MOOD_CHECKIN -> MoodCheckInWidgetProvider::class.java
+    WidgetKind.GOAL_SAVINGS -> GoalSavingsWidgetProvider::class.java
+    WidgetKind.OWNER_CARD -> OwnerCardWidgetProvider::class.java
 }
 
 fun kindForProviderClassName(className: String?): WidgetKind? {
@@ -264,6 +309,12 @@ fun refreshWidget(context: Context, kind: WidgetKind) {
             WidgetKind.FOCUS_TIMER -> FocusTimerWidgetProvider.updateAll(context)
             WidgetKind.QUICK_NOTE -> QuickNoteWidgetProvider.updateAll(context)
             WidgetKind.CUSTOM_PYTHON -> CustomScriptWidgetProvider.updateAll(context)
+            WidgetKind.WATER_TRACKER -> WaterTrackerWidgetProvider.updateAll(context)
+            WidgetKind.WORLD_CLOCK -> WorldClockWidgetProvider.updateAll(context)
+            WidgetKind.BREATHE_BOX -> BreatheWidgetProvider.updateAll(context)
+            WidgetKind.MOOD_CHECKIN -> MoodCheckInWidgetProvider.updateAll(context)
+            WidgetKind.GOAL_SAVINGS -> GoalSavingsWidgetProvider.updateAll(context)
+            WidgetKind.OWNER_CARD -> OwnerCardWidgetProvider.updateAll(context)
         }
     }
 }

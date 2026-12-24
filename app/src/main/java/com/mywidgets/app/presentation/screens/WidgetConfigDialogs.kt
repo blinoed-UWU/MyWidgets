@@ -63,17 +63,25 @@ import androidx.compose.ui.unit.sp
 import com.mywidgets.app.data.local.WidgetStore
 import com.mywidgets.app.data.remote.GeoCity
 import com.mywidgets.app.data.remote.WeatherClient
+import com.mywidgets.app.domain.model.GoalSavingsState
 import com.mywidgets.app.domain.model.HabitItem
+import com.mywidgets.app.domain.model.OwnerProfile
 import com.mywidgets.app.domain.model.QuickLaunchShortcut
 import com.mywidgets.app.domain.model.QuickNote
 import com.mywidgets.app.domain.model.TodoItem
+import com.mywidgets.app.domain.model.WorldClockCity
+import com.mywidgets.app.widgets.CustomScriptWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
+import com.mywidgets.app.widgets.GoalSavingsWidgetProvider
 import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
+import com.mywidgets.app.widgets.OwnerCardWidgetProvider
 import com.mywidgets.app.widgets.QuickLaunchWidgetProvider
 import com.mywidgets.app.widgets.QuickNoteWidgetProvider
 import com.mywidgets.app.widgets.SmartBriefWidgetProvider
 import com.mywidgets.app.widgets.TodoChecklistWidgetProvider
+import com.mywidgets.app.widgets.WaterTrackerWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
+import com.mywidgets.app.widgets.WorldClockWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -830,6 +838,261 @@ fun QuickLaunchPickerDialog(
                     onDismiss()
                 }
             ) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+@Composable
+fun WaterTrackerConfigDialog(
+    store: WidgetStore,
+    onChanged: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val initial = remember { store.getWaterState() }
+    var goalMl by remember { mutableStateOf(initial.goalMl) }
+    var stepMl by remember { mutableStateOf(initial.stepMl) }
+    val colors = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Норма воды") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Дневная норма: $goalMl мл", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf(1500, 2000, 2500, 3000)) { g ->
+                        FilterChip(
+                            selected = goalMl == g,
+                            onClick = { goalMl = g },
+                            label = { Text("${g} мл", fontSize = 12.sp) }
+                        )
+                    }
+                }
+                Text("Шаг одного нажатия: +$stepMl мл", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(200, 250, 300, 500).forEach { s ->
+                        FilterChip(
+                            selected = stepMl == s,
+                            onClick = { stepMl = s },
+                            label = { Text("+$s", fontSize = 12.sp) }
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        store.resetWaterToday()
+                        WaterTrackerWidgetProvider.updateAll(context)
+                        CustomScriptWidgetProvider.updateAll(context)
+                        onChanged()
+                        Toast.makeText(context, "Счётчик воды сброшен", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Сбросить сегодня (0 мл)", fontSize = 12.sp) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                store.saveWaterConfig(goalMl, stepMl)
+                WaterTrackerWidgetProvider.updateAll(context)
+                onChanged()
+                onDismiss()
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+private val WORLD_CLOCK_CATALOG = listOf(
+    WorldClockCity("Москва", "Europe/Moscow"),
+    WorldClockCity("Санкт-Петербург", "Europe/Moscow"),
+    WorldClockCity("Екатеринбург", "Asia/Yekaterinburg"),
+    WorldClockCity("Новосибирск", "Asia/Novosibirsk"),
+    WorldClockCity("Владивосток", "Asia/Vladivostok"),
+    WorldClockCity("Алматы", "Asia/Almaty"),
+    WorldClockCity("Лондон", "Europe/London"),
+    WorldClockCity("Берлин", "Europe/Berlin"),
+    WorldClockCity("Стамбул", "Europe/Istanbul"),
+    WorldClockCity("Дубай", "Asia/Dubai"),
+    WorldClockCity("Токио", "Asia/Tokyo"),
+    WorldClockCity("Нью-Йорк", "America/New_York")
+)
+
+@Composable
+fun WorldClockConfigDialog(
+    store: WidgetStore,
+    onChanged: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(store.getWorldClockCities()) }
+    val colors = MaterialTheme.colorScheme
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Мировое время (${selected.size}/3)") },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 300.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(WORLD_CLOCK_CATALOG, key = { it.label }) { city ->
+                    val isChosen = selected.any { it.label == city.label }
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isChosen) colors.primaryContainer else colors.surfaceVariant
+                        ),
+                        border = if (isChosen) BorderStroke(1.dp, colors.primary) else null,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            selected = if (isChosen) {
+                                selected.filterNot { it.label == city.label }
+                            } else if (selected.size < 3) {
+                                selected + city
+                            } else {
+                                Toast.makeText(context, "Максимум 3 города", Toast.LENGTH_SHORT).show()
+                                selected
+                            }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(city.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
+                                Text(city.zoneId, fontSize = 10.5.sp, color = colors.onSurfaceVariant)
+                            }
+                            if (isChosen) {
+                                Icon(Icons.Rounded.Check, contentDescription = "Выбрано", tint = colors.primary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = selected.isNotEmpty(),
+                onClick = {
+                    store.saveWorldClockCities(selected)
+                    WorldClockWidgetProvider.updateAll(context)
+                    onChanged()
+                    onDismiss()
+                }
+            ) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+@Composable
+fun GoalSavingsConfigDialog(
+    store: WidgetStore,
+    onChanged: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val initial = remember { store.getGoalSavings() }
+    var title by remember { mutableStateOf(initial.title) }
+    var currentStr by remember { mutableStateOf(initial.currentAmount.toString()) }
+    var targetStr by remember { mutableStateOf(initial.targetAmount.toString()) }
+    var stepStr by remember { mutableStateOf(initial.stepAmount.toString()) }
+    var currency by remember { mutableStateOf(initial.currency) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Копилка и цель") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Название цели") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = currentStr, onValueChange = { currentStr = it.filter(Char::isDigit) }, label = { Text("Сейчас") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = targetStr, onValueChange = { targetStr = it.filter(Char::isDigit) }, label = { Text("Цель") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(value = stepStr, onValueChange = { stepStr = it.filter(Char::isDigit) }, label = { Text("Шаг кнопки (+ / −)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("₽", "$", "€", "₸", "★").forEach { sym ->
+                        FilterChip(
+                            selected = currency == sym,
+                            onClick = { currency = sym },
+                            label = { Text(sym, fontSize = 13.sp) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                store.saveGoalSavings(
+                    GoalSavingsState(
+                        title = title.ifBlank { "Цель" },
+                        currentAmount = currentStr.toLongOrNull() ?: initial.currentAmount,
+                        targetAmount = (targetStr.toLongOrNull() ?: initial.targetAmount).coerceAtLeast(1L),
+                        stepAmount = (stepStr.toLongOrNull() ?: initial.stepAmount).coerceAtLeast(1L),
+                        currency = currency
+                    )
+                )
+                GoalSavingsWidgetProvider.updateAll(context)
+                onChanged()
+                onDismiss()
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
+}
+
+@Composable
+fun OwnerProfileDialog(
+    store: WidgetStore,
+    onChanged: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val initial = remember { store.getOwnerProfile() }
+    var name by remember { mutableStateOf(initial.name) }
+    var handle by remember { mutableStateOf(initial.handle) }
+    var bio by remember { mutableStateOf(initial.bio) }
+    var contact by remember { mutableStateOf(initial.contact) }
+    var emergencyNote by remember { mutableStateOf(initial.emergencyNote) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Обо мне (Визитка)") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Имя") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = handle, onValueChange = { handle = it }, label = { Text("Никнейм / @handle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = bio, onValueChange = { bio = it }, label = { Text("Статус / о себе") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text("Контакт / Telegram / GitHub") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = emergencyNote, onValueChange = { emergencyNote = it }, label = { Text("ICE / экстренный контакт (необяз.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                store.saveOwnerProfile(
+                    OwnerProfile(
+                        name = name,
+                        handle = handle,
+                        bio = bio,
+                        contact = contact,
+                        emergencyNote = emergencyNote
+                    )
+                )
+                OwnerCardWidgetProvider.updateAll(context)
+                CustomScriptWidgetProvider.updateAll(context)
+                onChanged()
+                onDismiss()
+                Toast.makeText(context, "Профиль обновлён", Toast.LENGTH_SHORT).show()
+            }) { Text("Сохранить") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
     )

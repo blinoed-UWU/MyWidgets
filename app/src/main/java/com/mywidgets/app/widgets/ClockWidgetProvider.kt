@@ -51,7 +51,10 @@ class ClockWidgetProvider : BaseWidgetProvider() {
             WidgetThemeHelper.setTextSizeSp(views, R.id.tc_clock_date, dateSp)
             WidgetThemeHelper.setMaxLines(views, R.id.tc_clock_date, dateMaxLines)
             views.setViewVisibility(R.id.tc_clock_date, View.VISIBLE)
+            val timeFmtStr = if (store.isUse12HourClock()) "hh:mm a" else "HH:mm"
             runCatching {
+                views.setCharSequence(R.id.tc_clock_time, "setFormat24Hour", timeFmtStr)
+                views.setCharSequence(R.id.tc_clock_time, "setFormat12Hour", timeFmtStr)
                 views.setCharSequence(R.id.tc_clock_date, "setFormat24Hour", dateFormat)
                 views.setCharSequence(R.id.tc_clock_date, "setFormat12Hour", dateFormat)
             }

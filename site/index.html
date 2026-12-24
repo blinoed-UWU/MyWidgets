@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyWidgets — Минималистичные виджеты для Android</title>
-  <meta name="description" content="MyWidgets v2.2.0 — 21 живой виджет для Android 8–16 с темами Чёрный OLED, Матовое стекло и Liquid Glass, 2D-масштабированием, студией пресетов и Python-скриптами." />
+  <meta name="description" content="MyWidgets v2.3.0 — 27 живых виджетов для Android 8–16 с 10 темами (включая Чёрный OLED, Контраст, Бумага, Норд, Изумруд, Матовое стекло и Liquid Glass), 2D-масштабированием, студией пресетов и Python-скриптами." />
   <meta name="theme-color" content="#000000" />
   <meta property="og:title" content="MyWidgets — Виджеты, которые выглядят как часть системы" />
   <meta property="og:description" content="21 виджет, Чёрный OLED, Матовое стекло, Liquid Glass, интерактивный симулятор и живой Python DSL." />
@@ -34,7 +34,7 @@
       </nav>
       <div class="nav-actions">
         <a href="https://github.com/blinoed-UWU/MyWidgets" class="nav-gh" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" class="nav-cta" target="_blank" rel="noopener">Скачать v2.2</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" class="nav-cta" target="_blank" rel="noopener">Скачать v2.3</a>
       </div>
       <button class="nav-burger" id="nav-burger" type="button" aria-label="Открыть меню" aria-expanded="false">
         <span></span><span></span>
@@ -46,7 +46,7 @@
       <a href="#simulator">Попробовать GUI</a>
       <a href="#gallery">Фото приложения</a>
       <a href="#specs">Под капотом</a>
-      <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK v2.2.0</a>
+      <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK v2.3.0</a>
     </div>
   </header>
 
@@ -56,9 +56,9 @@
       <div class="hero-backdrop" id="hero-backdrop" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="hero-copy reveal">
-          <p class="hero-kicker">Android 8–16 · Версия 2.2</p>
+          <p class="hero-kicker">Android 8–16 · Версия 2.3</p>
           <h1 class="hero-title">Виджеты,<br />которые дышат<br />вместе с экраном.</h1>
-          <p class="hero-lead">21 живой виджет без рекламы и лишнего шума. Чистый чёрный OLED, мягкое матовое стекло и оптический Liquid Glass — всё можно потрогать прямо здесь.</p>
+          <p class="hero-lead">27 живых виджетов на все случаи жизни — без рекламы и лишнего шума. 10 тем, включая Чёрный OLED, Контраст, Бумагу, Норд, Изумруд, Матовое стекло и Liquid Glass.</p>
           <div class="hero-buttons">
             <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK · 1.4 МБ</a>
             <a class="btn-secondary" href="#simulator">Открыть симулятор GUI</a>
@@ -91,19 +91,23 @@
     <section class="section section-light" id="sandbox">
       <div class="section-inner">
         <div class="section-head reveal">
-          <h2>Потапайте все 21 виджет.</h2>
-          <p>Переключайте любую из 6 тем, меняйте сетку с 4×2 до 1×1, 4×1 и 1×2 — ни один важный текст не пропадает. Все данные синхронизируются с симулятором телефона ниже.</p>
+          <h2>Потапайте все 27 виджетов.</h2>
+          <p>Переключайте любую из 10 тем, меняйте сетку с 4×2 до 1×1, 4×1 и 1×2 — ни один важный текст не пропадает. Все данные синхронизируются с симулятором телефона ниже.</p>
         </div>
 
         <div class="sandbox-controls reveal">
           <div class="control-group">
-            <span class="control-label">Тема виджетов</span>
+            <span class="control-label">Тема виджетов (10 стилей)</span>
             <div class="seg-track seg-scroll" id="sandbox-theme-track" role="tablist" aria-label="Тема виджетов">
               <div class="seg-thumb" aria-hidden="true"></div>
               <button type="button" class="seg-btn" data-theme="auto">Авто</button>
               <button type="button" class="seg-btn" data-theme="light">Светлая</button>
               <button type="button" class="seg-btn" data-theme="dark">Тёмная</button>
               <button type="button" class="seg-btn is-active" data-theme="oled">Чёрный</button>
+              <button type="button" class="seg-btn" data-theme="mono_ink">Контраст</button>
+              <button type="button" class="seg-btn" data-theme="paper">Бумага</button>
+              <button type="button" class="seg-btn" data-theme="nord">Норд</button>
+              <button type="button" class="seg-btn" data-theme="emerald">Изумруд</button>
               <button type="button" class="seg-btn" data-theme="blur">Матовое стекло</button>
               <button type="button" class="seg-btn" data-theme="liquid_glass">Liquid Glass</button>
             </div>
@@ -134,9 +138,10 @@
           </div>
 
           <div class="cat-pills" id="sandbox-cat-pills" role="tablist" aria-label="Категории виджетов">
-            <button type="button" class="cat-pill is-active" data-cat="all">Все (21)</button>
+            <button type="button" class="cat-pill is-active" data-cat="all">Все (27)</button>
             <button type="button" class="cat-pill" data-cat="study">Учёба</button>
             <button type="button" class="cat-pill" data-cat="productivity">Продуктивность</button>
+            <button type="button" class="cat-pill" data-cat="life">Жизнь</button>
             <button type="button" class="cat-pill" data-cat="weather_time">Погода и время</button>
             <button type="button" class="cat-pill" data-cat="design">Дизайн и код</button>
           </div>
@@ -211,11 +216,11 @@
           <h2>Само приложение — тоже в ваших руках.</h2>
           <p>Этот телефон работает по-настоящему. Открывайте Студию пресетов, меняйте цвет фона и текста, добавляйте уроки, пишите код на встроенном Python DSL и нажимайте «Запустить» — результат тут же обновит виджеты выше.</p>
           <ul class="sim-checklist">
-            <li><button type="button" class="sim-jump" data-sim-jump="widgets">Виджеты и поиск по 21 карточке</button></li>
-            <li><button type="button" class="sim-jump" data-sim-jump="presets">Студия пресетов: 6 палитр и 4 роли цвета</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="widgets">Виджеты и поиск по 27 карточкам</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="presets">Студия пресетов: 8 палитр и 4 роли цвета</button></li>
             <li><button type="button" class="sim-jump" data-sim-jump="schedule">Мои уроки: живой прогресс-бар и редактор</button></li>
             <li><button type="button" class="sim-jump" data-sim-jump="python">Python-студия: чипы переменных и запуск</button></li>
-            <li><button type="button" class="sim-jump" data-sim-jump="settings">Настройки: тема ко всем виджетам и JSON-бэкап</button></li>
+            <li><button type="button" class="sim-jump" data-sim-jump="settings">Настройки: °C/°F, углы, Обо мне и JSON-бэкап</button></li>
           </ul>
         </div>
 
@@ -230,7 +235,7 @@
             <div class="phone-topbar">
               <div class="phone-top-title">
                 <span id="phone-title">MyWidgets</span>
-                <span class="phone-ver">v2.2.0</span>
+                <span class="phone-ver">v2.3.0</span>
               </div>
               <div class="phone-top-actions">
                 <button type="button" id="sim-theme-btn" class="phone-icon-btn" aria-label="Сменить тему приложения" title="Тема приложения">◐</button>
@@ -281,14 +286,14 @@
 
         <div class="specs-grid reveal">
           <div class="spec-item">
-            <span class="spec-num">21</span>
-            <h3>живой виджет</h3>
-            <p>Сводка дня, уроки, расписание, погода Open-Meteo, 3D ASCII-фигуры с игральной костью, фокус-таймер, текстовый док и Python.</p>
+            <span class="spec-num">27</span>
+            <h3>живых виджетов</h3>
+            <p>Сводка дня, уроки, погода, 3D ASCII, фокус-таймер, вода, мировое время, дыхание 4-4-4, настроение, копилка, визитка и Python.</p>
           </div>
           <div class="spec-item">
-            <span class="spec-num">6</span>
+            <span class="spec-num">10</span>
             <h3>продуманных тем</h3>
-            <p>Авто, Светлая, Тёмная, чистый Чёрный (OLED), Матовое стекло и многослойный Liquid Glass — плюс ваши HEX- и фото-пресеты.</p>
+            <p>Авто, Светлая, Тёмная, Чёрный (OLED), Контраст, Бумага, Норд, Изумруд, Матовое стекло и многослойный Liquid Glass.</p>
           </div>
           <div class="spec-item">
             <span class="spec-num">1.4 МБ</span>
@@ -308,7 +313,7 @@
             <p>Бесплатно, открытый код под лицензией MIT, автоматические OTA-обновления прямо из приложения.</p>
           </div>
           <div class="download-band-actions">
-            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать MyWidgets v2.2.0</a>
+            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать MyWidgets v2.3.0</a>
             <a class="btn-secondary" href="https://github.com/blinoed-UWU/MyWidgets" target="_blank" rel="noopener">Открыть репозиторий</a>
           </div>
         </div>

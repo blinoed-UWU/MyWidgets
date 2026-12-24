@@ -83,6 +83,7 @@ private enum class WidgetCategory(val baseLabel: String) {
     ALL("Все"),
     STUDY("Учёба"),
     PRODUCTIVITY("Продуктивность"),
+    LIFE("Жизнь"),
     WEATHER_TIME("Погода и время"),
     DESIGN("Дизайн и код");
 
@@ -96,8 +97,10 @@ private fun WidgetKind.category(): WidgetCategory = when (this) {
     WidgetKind.QUICK_LAUNCH -> WidgetCategory.PRODUCTIVITY
     WidgetKind.NEXT_LESSON, WidgetKind.DAILY_SCHEDULE, WidgetKind.FOCUS_TIMER,
     WidgetKind.QUICK_NOTE -> WidgetCategory.STUDY
-    WidgetKind.WEATHER_MINIMAL, WidgetKind.CLOCK, WidgetKind.WEEK_STRIP,
-    WidgetKind.DAY_PROGRESS, WidgetKind.YEAR_PROGRESS,
+    WidgetKind.WATER_TRACKER, WidgetKind.BREATHE_BOX, WidgetKind.MOOD_CHECKIN,
+    WidgetKind.GOAL_SAVINGS, WidgetKind.OWNER_CARD -> WidgetCategory.LIFE
+    WidgetKind.WEATHER_MINIMAL, WidgetKind.CLOCK, WidgetKind.WORLD_CLOCK,
+    WidgetKind.WEEK_STRIP, WidgetKind.DAY_PROGRESS, WidgetKind.YEAR_PROGRESS,
     WidgetKind.MONTH_DOT_MATRIX -> WidgetCategory.WEATHER_TIME
     WidgetKind.ASCII_SHAPE, WidgetKind.DEVICE_STATS, WidgetKind.QUOTE_CALM,
     WidgetKind.CUSTOM_PYTHON -> WidgetCategory.DESIGN
@@ -157,6 +160,10 @@ fun WidgetsHomeScreen(
     var showTimerDialog by remember { mutableStateOf(false) }
     var showWeatherDialog by remember { mutableStateOf(false) }
     var showQuickLaunchDialog by remember { mutableStateOf(false) }
+    var showWaterDialog by remember { mutableStateOf(false) }
+    var showWorldClockDialog by remember { mutableStateOf(false) }
+    var showGoalDialog by remember { mutableStateOf(false) }
+    var showOwnerDialog by remember { mutableStateOf(false) }
 
     val totalWidgetCount = WidgetKind.entries.size
     val visibleWidgets = remember(selectedCategory, searchQuery) {
@@ -498,6 +505,26 @@ fun WidgetsHomeScreen(
                                 shape = ActionButtonShape,
                                 contentPadding = CompactButtonPadding
                             ) { Text("Код", fontSize = 12.sp, maxLines = 1) }
+                            WidgetKind.WATER_TRACKER -> OutlinedButton(
+                                onClick = { showWaterDialog = true },
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
+                            ) { Text("Норма", fontSize = 12.sp, maxLines = 1) }
+                            WidgetKind.WORLD_CLOCK -> OutlinedButton(
+                                onClick = { showWorldClockDialog = true },
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
+                            ) { Text("Города", fontSize = 12.sp, maxLines = 1) }
+                            WidgetKind.GOAL_SAVINGS -> OutlinedButton(
+                                onClick = { showGoalDialog = true },
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
+                            ) { Text("Цель", fontSize = 12.sp, maxLines = 1) }
+                            WidgetKind.OWNER_CARD -> OutlinedButton(
+                                onClick = { showOwnerDialog = true },
+                                shape = ActionButtonShape,
+                                contentPadding = CompactButtonPadding
+                            ) { Text("Профиль", fontSize = 12.sp, maxLines = 1) }
                             else -> Unit
                         }
                     }
@@ -626,6 +653,38 @@ fun WidgetsHomeScreen(
             store = store,
             onChanged = { snapshotTick++ },
             onDismiss = { showQuickLaunchDialog = false }
+        )
+    }
+
+    if (showWaterDialog) {
+        WaterTrackerConfigDialog(
+            store = store,
+            onChanged = { snapshotTick++ },
+            onDismiss = { showWaterDialog = false }
+        )
+    }
+
+    if (showWorldClockDialog) {
+        WorldClockConfigDialog(
+            store = store,
+            onChanged = { snapshotTick++ },
+            onDismiss = { showWorldClockDialog = false }
+        )
+    }
+
+    if (showGoalDialog) {
+        GoalSavingsConfigDialog(
+            store = store,
+            onChanged = { snapshotTick++ },
+            onDismiss = { showGoalDialog = false }
+        )
+    }
+
+    if (showOwnerDialog) {
+        OwnerProfileDialog(
+            store = store,
+            onChanged = { snapshotTick++ },
+            onDismiss = { showOwnerDialog = false }
         )
     }
 

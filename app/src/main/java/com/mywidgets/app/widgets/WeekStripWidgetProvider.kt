@@ -39,18 +39,21 @@ class WeekStripWidgetProvider : BaseWidgetProvider() {
             val preset = store.getPresetForInstance(id, WidgetKind.WEEK_STRIP)
             val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
             val today = LocalDate.now()
-            val dow = today.dayOfWeek.value
+            val sundayFirst = store.isWeekStartsSunday()
+            val labelsFull = if (sundayFirst) listOf("Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб") else dayLabelsFull
+            val labelsCompact = if (sundayFirst) listOf("В", "П", "В", "С", "Ч", "П", "С") else dayLabelsCompact
+            val dow = if (sundayFirst) (today.dayOfWeek.value % 7) + 1 else today.dayOfWeek.value
 
             val fullMonth = today.format(fullMonthFmt).replaceFirstChar { it.uppercase() }
             val shortMonth = today.format(shortMonthFmt).trimEnd('.').replaceFirstChar { it.uppercase() }
 
-            val horizontalFull = dayLabelsFull.mapIndexed { idx, label ->
+            val horizontalFull = labelsFull.mapIndexed { idx, label ->
                 if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
             }.joinToString(" ")
-            val horizontalCompact = dayLabelsCompact.mapIndexed { idx, label ->
+            val horizontalCompact = labelsCompact.mapIndexed { idx, label ->
                 if (idx + 1 == dow) "[$label·${today.dayOfMonth}]" else label
             }.joinToString(" ")
-            val verticalColumn = dayLabelsFull.mapIndexed { idx, label ->
+            val verticalColumn = labelsFull.mapIndexed { idx, label ->
                 if (idx + 1 == dow) "[$label ${today.dayOfMonth}]" else label
             }.joinToString("\n")
 
@@ -61,7 +64,7 @@ class WeekStripWidgetProvider : BaseWidgetProvider() {
                 WidgetLayoutTier.TINY_SQUARE -> {
                     views.setViewVisibility(R.id.tv_week_title, View.VISIBLE)
                     views.setTextViewText(R.id.tv_week_title, shortMonth)
-                    views.setTextViewText(R.id.tv_week_strip, "${dayLabelsFull[dow - 1]} ${today.dayOfMonth}")
+                    views.setTextViewText(R.id.tv_week_strip, "${labelsFull[dow - 1]} ${today.dayOfMonth}")
                     WidgetThemeHelper.setMaxLines(views, R.id.tv_week_strip, 1)
                     WidgetThemeHelper.setTextSizeSp(views, R.id.tv_week_title, 9.5f)
                     WidgetThemeHelper.setTextSizeSp(views, R.id.tv_week_strip, 15f)

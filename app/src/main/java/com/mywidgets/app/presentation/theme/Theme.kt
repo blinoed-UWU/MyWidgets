@@ -137,6 +137,38 @@ private val AppTypography = Typography(
     )
 )
 
+private val OledScheme = darkColorScheme(
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF1F1F24),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = Color(0xFF34D399),
+    onSecondary = Color(0xFF052E22),
+    secondaryContainer = Color(0xFF102A24),
+    onSecondaryContainer = Color(0xFFA7F3D0),
+    tertiary = Color(0xFFFBBF24),
+    onTertiary = Color(0xFF2B1B00),
+    tertiaryContainer = Color(0xFF33250A),
+    onTertiaryContainer = Color(0xFFFDE68A),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF0D0D10),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF17171C),
+    onSurfaceVariant = Color(0xFFA1A1AA),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF08080A),
+    surfaceContainer = Color(0xFF0D0D10),
+    surfaceContainerHigh = Color(0xFF15151A),
+    surfaceContainerHighest = Color(0xFF1F1F26),
+    outline = Color(0xFF27272F),
+    outlineVariant = Color(0xFF1C1C22),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF240909),
+    errorContainer = Color(0xFF3B151A),
+    onErrorContainer = Color(0xFFFECACA)
+)
+
 @Composable
 fun MyWidgetsTheme(
     mode: AppThemeMode = AppThemeMode.AUTO,
@@ -144,10 +176,15 @@ fun MyWidgetsTheme(
 ) {
     val isDark = when (mode) {
         AppThemeMode.AUTO -> isSystemInDarkTheme()
-        AppThemeMode.DARK -> true
+        AppThemeMode.DARK, AppThemeMode.OLED -> true
         AppThemeMode.LIGHT -> false
     }
-    val scheme = if (isDark) DarkScheme else LightScheme
+    val scheme = when (mode) {
+        AppThemeMode.OLED -> OledScheme
+        AppThemeMode.DARK -> DarkScheme
+        AppThemeMode.LIGHT -> LightScheme
+        AppThemeMode.AUTO -> if (isDark) DarkScheme else LightScheme
+    }
     val view = LocalView.current
 
     if (!view.isInEditMode) {

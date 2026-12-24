@@ -47,10 +47,12 @@ class CustomScriptWidgetProvider : BaseWidgetProvider() {
             val weather = store.getWeather()
             val (_, condLabel) = WeatherCodeMapper.describe(weather.weatherCode)
             val tempStr = if (weather.updatedAtEpochMs > 0L) {
-                WeatherCodeMapper.formatTemperature(weather.temperatureC)
+                WeatherCodeMapper.formatTemperature(weather.temperatureC, store.isUseFahrenheit())
             } else {
                 "--°"
             }
+            val owner = store.getOwnerProfile()
+            val water = store.getWaterState()
 
             val result = RunCustomWidgetScriptUseCase()(
                 code = script.code,
@@ -60,7 +62,10 @@ class CustomScriptWidgetProvider : BaseWidgetProvider() {
                     lessonsLeft = lessonSummary.remainingCount,
                     temperature = tempStr,
                     weatherCondition = condLabel,
-                    city = weather.city
+                    city = weather.city,
+                    ownerName = owner.name,
+                    ownerBio = owner.bio,
+                    waterMl = water.currentMl
                 )
             )
 

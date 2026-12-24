@@ -199,6 +199,39 @@ private val STARTER_PALETTES = listOf(
         accentHex = "#D71921",
         previewDotBg = Color(0xFF000000),
         previewDotAccent = Color(0xFFD71921)
+    ),
+    StarterPalette(
+        id = "mono_ink",
+        name = "Контраст Ink",
+        baseTheme = WidgetTheme.MONO_INK,
+        bgHex = "#FFFFFF",
+        primaryHex = "#000000",
+        secondaryHex = "#3F3F46",
+        accentHex = "#000000",
+        previewDotBg = Color(0xFFFFFFFF),
+        previewDotAccent = Color(0xFF000000)
+    ),
+    StarterPalette(
+        id = "nord_frost",
+        name = "Норд Frost",
+        baseTheme = WidgetTheme.NORD,
+        bgHex = "#1E2638",
+        primaryHex = "#ECEFF4",
+        secondaryHex = "#A5B4C7",
+        accentHex = "#88C0D0",
+        previewDotBg = Color(0xFF1E2638),
+        previewDotAccent = Color(0xFF88C0D0)
+    ),
+    StarterPalette(
+        id = "emerald_velvet",
+        name = "Изумруд Velvet",
+        baseTheme = WidgetTheme.EMERALD,
+        bgHex = "#0A2019",
+        primaryHex = "#ECFDF5",
+        secondaryHex = "#86B8A7",
+        accentHex = "#34D399",
+        previewDotBg = Color(0xFF0A2019),
+        previewDotAccent = Color(0xFF34D399)
     )
 )
 

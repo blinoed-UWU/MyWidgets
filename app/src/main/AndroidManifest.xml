@@ -346,5 +346,77 @@
                 android:resource="@xml/custom_script_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widgets.WaterTrackerWidgetProvider"
+            android:exported="true"
+            android:label="Трекер воды">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/water_tracker_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.WorldClockWidgetProvider"
+            android:exported="true"
+            android:label="Мировое время">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/world_clock_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.BreatheWidgetProvider"
+            android:exported="true"
+            android:label="Дыхание 4-4-4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/breathe_box_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MoodCheckInWidgetProvider"
+            android:exported="true"
+            android:label="Настроение дня">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mood_checkin_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.GoalSavingsWidgetProvider"
+            android:exported="true"
+            android:label="Копилка и цель">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/goal_savings_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.OwnerCardWidgetProvider"
+            android:exported="true"
+            android:label="Визитка / Обо мне">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/owner_card_widget_info" />
+        </receiver>
+
     </application>
 </manifest>

@@ -31,7 +31,7 @@ class MonthDotMatrixWidgetProvider : BaseWidgetProvider() {
             val store = WidgetStore(context)
             val preset = store.getPresetForInstance(id, WidgetKind.MONTH_DOT_MATRIX)
             val size = WidgetThemeHelper.sizeModeFor(context, manager, id)
-            val matrix = MonthMatrixFormatter.build()
+            val matrix = MonthMatrixFormatter.build(weekStartsSunday = store.isWeekStartsSunday())
 
             val views = RemoteViews(context.packageName, R.layout.widget_month_dot_matrix)
             val palette = WidgetThemeHelper.applyPreset(context, views, preset, size)

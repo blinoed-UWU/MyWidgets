@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.mywidgets.app.presentation.WidgetConfigureActivity"
+    android:description="@string/widget_owner_card_desc"
+    android:initialLayout="@layout/widget_owner_card"
+    android:previewLayout="@layout/widget_owner_card"
+    android:minWidth="130dp"
+    android:minHeight="70dp"
+    android:minResizeWidth="56dp"
+    android:minResizeHeight="44dp"
+    android:maxResizeWidth="600dp"
+    android:maxResizeHeight="480dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

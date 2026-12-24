@@ -3,7 +3,8 @@ package com.mywidgets.app.domain.model
 enum class AppThemeMode(val id: String, val label: String) {
     AUTO("auto", "Авто"),
     LIGHT("light", "Светлая"),
-    DARK("dark", "Тёмная");
+    DARK("dark", "Тёмная"),
+    OLED("oled", "Чёрный");
 
     companion object {
         fun fromId(id: String?): AppThemeMode = entries.find { it.id == id } ?: AUTO
@@ -15,6 +16,10 @@ enum class WidgetTheme(val id: String, val label: String) {
     LIGHT("light", "Светлая"),
     DARK("dark", "Тёмная"),
     OLED("oled", "Чёрный"),
+    MONO_INK("mono_ink", "Контраст"),
+    PAPER("paper", "Бумага"),
+    NORD("nord", "Норд"),
+    EMERALD("emerald", "Изумруд"),
     BLUR("blur", "Матовое стекло"),
     LIQUID_GLASS("liquid_glass", "Liquid Glass");
 
@@ -44,8 +49,85 @@ enum class WidgetKind(val id: String, val title: String, val subtitle: String) {
     COUNTDOWN("countdown", "Обратный отсчёт", "Дни до важного события: каникул, экзамена или поездки"),
     FOCUS_TIMER("focus_timer", "Фокус-таймер", "Живой помодоро-таймер с обратным отсчётом по секундам"),
     QUICK_NOTE("quick_note", "Быстрая заметка", "Шпаргалка, формула или задача с переключением"),
-    CUSTOM_PYTHON("custom_python", "Python-виджет", "Ваш собственный живой виджет на Python-скрипте")
+    CUSTOM_PYTHON("custom_python", "Python-виджет", "Ваш собственный живой виджет на Python-скрипте"),
+    WATER_TRACKER("water_tracker", "Трекер воды", "Дневная норма воды (+250/+500 мл) с автосбросом в полночь"),
+    WORLD_CLOCK("world_clock", "Мировое время", "Живое время сразу в 3 часовых поясах мира"),
+    BREATHE_BOX("breathe_box", "Дыхание 4-4-4", "Антистресс-практика квадратного дыхания прямо на экране"),
+    MOOD_CHECKIN("mood_checkin", "Настроение дня", "Отметка состояния в одно касание и полоса последних 7 дней"),
+    GOAL_SAVINGS("goal_savings", "Копилка и цель", "Прогресс накоплений или числовой цели с быстрым шагом"),
+    OWNER_CARD("owner_card", "Визитка / Обо мне", "Имя, статус, контакт и ICE-пометка из вашего профиля")
 }
+
+enum class WidgetCornerStyle(val id: String, val label: String, val radiusDp: Float) {
+    SHARP("sharp", "14 dp", 14f),
+    STANDARD("standard", "22 dp", 22f),
+    SOFT("soft", "28 dp", 28f);
+
+    companion object {
+        fun fromId(id: String?): WidgetCornerStyle = entries.find { it.id == id } ?: STANDARD
+    }
+}
+
+enum class EngineRefreshMode(val id: String, val label: String, val intervalMs: Long) {
+    ECO("eco", "Эконом (120с)", 120_000L),
+    BALANCED("balanced", "Стандарт (60с)", 60_000L),
+    LIVE("live", "Живой (30с)", 30_000L);
+
+    companion object {
+        fun fromId(id: String?): EngineRefreshMode = entries.find { it.id == id } ?: BALANCED
+    }
+}
+
+data class OwnerProfile(
+    val name: String = "Mark",
+    val handle: String = "@blinoed-UWU",
+    val bio: String = "Создатель MyWidgets",
+    val contact: String = "github.com/blinoed-UWU",
+    val emergencyNote: String = ""
+)
+
+data class WaterTrackerState(
+    val currentMl: Int = 750,
+    val goalMl: Int = 2000,
+    val stepMl: Int = 250,
+    val dateIso: String = ""
+)
+
+data class WorldClockCity(
+    val label: String,
+    val zoneId: String
+)
+
+data class BreatheState(
+    val active: Boolean = false,
+    val phaseIndex: Int = 0,
+    val cyclesToday: Int = 0,
+    val dateIso: String = ""
+)
+
+enum class MoodLevel(val id: String, val symbol: String, val label: String) {
+    GREAT("great", "☀", "Отлично"),
+    OK("ok", "◔", "Норм"),
+    TIRED("tired", "☁", "Устал"),
+    FLOW("flow", "⚡", "В потоке");
+
+    companion object {
+        fun fromId(id: String?): MoodLevel? = entries.find { it.id == id }
+    }
+}
+
+data class MoodEntry(
+    val dateIso: String,
+    val mood: MoodLevel
+)
+
+data class GoalSavingsState(
+    val title: String = "Новая цель",
+    val currentAmount: Long = 12500L,
+    val targetAmount: Long = 25000L,
+    val stepAmount: Long = 500L,
+    val currency: String = "₽"
+)
 
 enum class AsciiShape(val id: String, val label: String) {
     CIRCLE("circle", "Круг"),
