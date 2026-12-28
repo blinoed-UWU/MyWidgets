@@ -978,10 +978,10 @@ class WidgetStore(context: Context) {
             id = "default_py",
             name = "Смарт-статус",
             code = """
-                # Виджет на Python для MyWidgets v2.1
+                # Виджет на Python для MyWidgets v2.4
                 # Переменные: time, date, hour, minute, weekday, battery,
                 #             next_lesson, lessons_left, day_progress,
-                #             temp, weather, city
+                #             temp, weather, city, owner, owner_bio, water_ml
                 if hour < 12:
                     title = "Доброе утро"
                 elif hour < 18:

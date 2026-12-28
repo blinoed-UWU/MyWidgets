@@ -8,9 +8,9 @@ import android.provider.Settings
 import android.view.Display
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -320,14 +320,20 @@ fun MyWidgetsApp(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            when (selectedTab) {
-                0 -> WidgetsHomeScreen(
-                    store = store,
-                    externalReloadTick = globalReloadTick,
-                    onNavigateTab = onTabSelected
-                )
-                1 -> ScheduleScreen(store = store, externalReloadTick = globalReloadTick)
-                else -> PythonStudioScreen(store = store, externalReloadTick = globalReloadTick)
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(durationMillis = 160),
+                label = "main_tab"
+            ) { tab ->
+                when (tab) {
+                    0 -> WidgetsHomeScreen(
+                        store = store,
+                        externalReloadTick = globalReloadTick,
+                        onNavigateTab = onTabSelected
+                    )
+                    1 -> ScheduleScreen(store = store, externalReloadTick = globalReloadTick)
+                    else -> PythonStudioScreen(store = store, externalReloadTick = globalReloadTick)
+                }
             }
         }
     }

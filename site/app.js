@@ -1,9 +1,9 @@
-/* MyWidgets v2.2 Interactive Site Orchestrator
+/* MyWidgets v2.4 Interactive Site Orchestrator
  * - Hero interactive widgets & specular pointer reflection
- * - Full 21-widget sandbox (6 themes × 5 sizes × 4 wallpapers × 5 categories)
- * - Working Titanium Smartphone GUI Simulator (Widgets + Preset Studio + Lessons + Python + Settings/JSON)
- * - 6-shot Gallery + accessible Lightbox
- * - Sliding pill indicator + IntersectionObserver reveals
+ * - Full 27-widget sandbox (10 themes × 5 sizes × 4 wallpapers × 6 categories + live search)
+ * - Working Titanium Smartphone GUI Simulator (Widgets + Preset Studio + Lessons + Python + Settings/OLED/About/Owner)
+ * - 6-shot Gallery + accessible Lightbox with focus return
+ * - Scroll progress indicator + sliding pill indicator + IntersectionObserver reveals
  */
 (function () {
   const E = window.MyWidgetsEngine;
@@ -52,7 +52,8 @@
     });
   }
 
-  // --- Sandbox Grid (21 widgets) ---
+  // --- Sandbox Grid (27 widgets + live search) ---
+  let sandboxQuery = "";
   function renderSandbox() {
     const surface = document.getElementById("sandbox-surface");
     const grid = document.getElementById("widgets-grid");
@@ -61,7 +62,28 @@
     surface.className = `sandbox-surface wp-${S.wallpaper}`;
     grid.className = `widgets-grid size-${S.size}`;
 
-    const items = E.CATALOG.filter((w) => S.cat === "all" || w.cat === S.cat);
+    const q = sandboxQuery.trim().toLowerCase();
+    const items = E.CATALOG.filter((w) => {
+      const okCat = S.cat === "all" || w.cat === S.cat;
+      const okQ = !q || w.title.toLowerCase().includes(q) || w.sub.toLowerCase().includes(q);
+      return okCat && okQ;
+    });
+    if (!items.length) {
+      grid.innerHTML = `<div class="sandbox-empty">Ничего не найдено по запросу «${E.esc(sandboxQuery.trim())}». <button type="button" class="sandbox-reset-btn" id="sandbox-reset-q">Показать все (27)</button></div>`;
+      document.getElementById("sandbox-reset-q")?.addEventListener("click", () => {
+        sandboxQuery = "";
+        const inp = document.getElementById("sandbox-search");
+        if (inp) inp.value = "";
+        S.cat = "all";
+        document.querySelectorAll("#sandbox-cat-pills .cat-pill").forEach((x) => {
+          const act = x.getAttribute("data-cat") === "all";
+          x.classList.toggle("is-active", act);
+          x.setAttribute("aria-selected", String(act));
+        });
+        renderSandbox();
+      });
+      return;
+    }
     grid.innerHTML = items.map((w) =>
       `<div class="widget-cell">
         ${E.renderWidgetHTML(w.id, S.theme, S.size)}
@@ -206,10 +228,24 @@
   }
   requestAnimationFrame(asciiLoop);
 
+  let breatheTick = 0;
   setInterval(() => {
     const now = new Date();
     const clk = document.getElementById("phone-clock");
     if (clk) clk.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+    if (S.breathe.active) {
+      breatheTick += 1;
+      if (breatheTick >= 4) {
+        breatheTick = 0;
+        S.breathe.phaseIdx = (S.breathe.phaseIdx + 1) % 4;
+        if (S.breathe.phaseIdx === 0) S.breathe.cycles += 1;
+        renderSandbox();
+        if (simTab === "widgets") renderPhone();
+      }
+    } else {
+      breatheTick = 0;
+    }
 
     if (S.timer.running) {
       if (S.timer.remainingSec <= 1) {
@@ -340,7 +376,7 @@
       const pyRes = E.evalPython(S.pythonCode);
       body.innerHTML = `
         <div class="p-chips is-wrap">
-          ${["{time}", "{next_lesson}", "{temp}", "{battery}", "{day_progress}", "{city}"].map((v) =>
+          ${["{time}", "{next_lesson}", "{temp}", "{battery}", "{day_progress}", "{city}", "{owner}", "{water_ml}"].map((v) =>
             `<button type="button" class="p-chip" data-insert-var="${v}">${v}</button>`
           ).join("")}
         </div>
@@ -436,6 +472,42 @@
     paint();
   }
 
+  function openOwnerEditModal() {
+    const modal = document.getElementById("phone-modal");
+    if (!modal) return;
+    modal.hidden = false;
+    const op = S.ownerProfile;
+    modal.innerHTML = `
+      <div class="phone-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:15px">Обо мне (Визитка)</strong>
+          <button type="button" class="phone-icon-btn" id="ow-close">×</button>
+        </div>
+        <input class="p-input" id="ow-name" placeholder="Имя" value="${E.esc(op.name)}" />
+        <input class="p-input" id="ow-handle" placeholder="@handle" value="${E.esc(op.handle)}" />
+        <input class="p-input" id="ow-bio" placeholder="Статус / о себе" value="${E.esc(op.bio)}" />
+        <input class="p-input" id="ow-contact" placeholder="Контакт / GitHub / TG" value="${E.esc(op.contact)}" />
+        <div class="p-btn-row">
+          <button type="button" class="p-btn p-btn-outline" id="ow-back">Назад</button>
+          <button type="button" class="p-btn" id="ow-save">Сохранить</button>
+        </div>
+      </div>`;
+    modal.querySelector("#ow-close").addEventListener("click", closePhoneModal);
+    modal.querySelector("#ow-back").addEventListener("click", openAboutModal);
+    modal.querySelector("#ow-save").addEventListener("click", () => {
+      S.ownerProfile = {
+        name: (modal.querySelector("#ow-name").value || "Mark").trim(),
+        handle: (modal.querySelector("#ow-handle").value || "").trim(),
+        bio: (modal.querySelector("#ow-bio").value || "").trim(),
+        contact: (modal.querySelector("#ow-contact").value || "").trim()
+      };
+      renderSandbox();
+      renderPhone();
+      openAboutModal();
+      showPhoneToast("Профиль «Обо мне» обновлён");
+    });
+  }
+
   function openAboutModal() {
     const modal = document.getElementById("phone-modal");
     if (!modal) return;
@@ -447,7 +519,7 @@
           <button type="button" class="phone-icon-btn" id="ab-close">×</button>
         </div>
         <div class="p-card" style="background:var(--p-surface-2)">
-          <strong style="font-size:16px">MyWidgets v2.3.0</strong>
+          <strong style="font-size:16px">MyWidgets v2.4.0</strong>
           <span style="font-size:11px;color:var(--p-sec)">27 виджетов · 10 тем · Android 8–16 · MIT · Без рекламы</span>
         </div>
         <div style="font-size:11px;color:var(--p-sec);font-weight:600">Разработчик</div>
@@ -459,6 +531,7 @@
         <div class="p-card">
           <strong style="font-size:13.5px">${E.esc(S.ownerProfile.name)} <span style="color:var(--p-acc);font-weight:500">${E.esc(S.ownerProfile.handle)}</span></strong>
           <span style="font-size:11px;color:var(--p-sec)">${E.esc(S.ownerProfile.bio)}</span>
+          <button type="button" class="p-btn p-btn-outline" id="ab-edit-owner" style="margin-top:4px">Редактировать профиль</button>
         </div>
         <div class="p-btn-row">
           <button type="button" class="p-btn p-btn-outline" id="ab-back">Назад</button>
@@ -468,6 +541,7 @@
     modal.querySelector("#ab-close").addEventListener("click", closePhoneModal);
     modal.querySelector("#ab-done").addEventListener("click", closePhoneModal);
     modal.querySelector("#ab-back").addEventListener("click", openSettingsModal);
+    modal.querySelector("#ab-edit-owner").addEventListener("click", openOwnerEditModal);
   }
 
   function openSettingsModal() {
@@ -586,7 +660,9 @@
     });
   }
 
+  let lastLightboxTrigger = null;
   function openLightbox(idx) {
+    lastLightboxTrigger = document.activeElement;
     lbIdx = (idx + GALLERY_SHOTS.length) % GALLERY_SHOTS.length;
     const lb = document.getElementById("lightbox");
     const frame = document.getElementById("lb-frame");
@@ -595,9 +671,16 @@
     frame.innerHTML = renderShotStage(sh);
     cap.textContent = `${sh.title} — ${sh.sub}`;
     lb.hidden = false;
+    document.getElementById("lb-close")?.focus();
   }
 
-  function closeLightbox() { document.getElementById("lightbox").hidden = true; }
+  function closeLightbox() {
+    document.getElementById("lightbox").hidden = true;
+    if (lastLightboxTrigger && typeof lastLightboxTrigger.focus === "function") {
+      lastLightboxTrigger.focus();
+    }
+    lastLightboxTrigger = null;
+  }
 
   // --- Wire Controls ---
   document.addEventListener("DOMContentLoaded", () => {
@@ -624,7 +707,11 @@
     document.querySelectorAll("#sandbox-theme-track .seg-btn").forEach((b) => {
       b.addEventListener("click", () => {
         S.theme = b.getAttribute("data-theme");
-        document.querySelectorAll("#sandbox-theme-track .seg-btn").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("#sandbox-theme-track .seg-btn").forEach((x) => {
+          const act = x === b;
+          x.classList.toggle("is-active", act);
+          x.setAttribute("aria-selected", String(act));
+        });
         moveThumb(document.getElementById("sandbox-theme-track"));
         b.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
         renderSandbox();
@@ -636,7 +723,11 @@
     document.querySelectorAll("#sandbox-size-track .seg-btn").forEach((b) => {
       b.addEventListener("click", () => {
         S.size = b.getAttribute("data-size");
-        document.querySelectorAll("#sandbox-size-track .seg-btn").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("#sandbox-size-track .seg-btn").forEach((x) => {
+          const act = x === b;
+          x.classList.toggle("is-active", act);
+          x.setAttribute("aria-selected", String(act));
+        });
         moveThumb(document.getElementById("sandbox-size-track"));
         renderSandbox();
       });
@@ -655,9 +746,19 @@
     document.querySelectorAll("#sandbox-cat-pills .cat-pill").forEach((b) => {
       b.addEventListener("click", () => {
         S.cat = b.getAttribute("data-cat");
-        document.querySelectorAll("#sandbox-cat-pills .cat-pill").forEach((x) => x.classList.toggle("is-active", x === b));
+        document.querySelectorAll("#sandbox-cat-pills .cat-pill").forEach((x) => {
+          const act = x === b;
+          x.classList.toggle("is-active", act);
+          x.setAttribute("aria-selected", String(act));
+        });
         renderSandbox();
       });
+    });
+
+    // Sandbox live search
+    document.getElementById("sandbox-search")?.addEventListener("input", (e) => {
+      sandboxQuery = e.target.value || "";
+      renderSandbox();
     });
 
     // Phone nav
@@ -665,9 +766,11 @@
       b.addEventListener("click", () => { simTab = b.getAttribute("data-sim-tab"); renderPhone(); });
     });
     document.getElementById("sim-theme-btn")?.addEventListener("click", () => {
-      S.appTheme = S.appTheme === "dark" ? "light" : "dark";
+      const order = ["dark", "oled", "light"];
+      const labels = { dark: "Тёмная тема приложения", oled: "Чёрный OLED", light: "Светлая тема приложения" };
+      S.appTheme = order[(order.indexOf(S.appTheme) + 1) % order.length];
       renderPhone();
-      showPhoneToast(S.appTheme === "dark" ? "Тёмная тема приложения" : "Светлая тема приложения");
+      showPhoneToast(labels[S.appTheme]);
     });
     document.getElementById("sim-settings-btn")?.addEventListener("click", openSettingsModal);
 
@@ -734,8 +837,9 @@
     }, { threshold: 0.02, rootMargin: "0px 0px -12px 0px" });
     document.querySelectorAll(".reveal").forEach((el) => revObserver.observe(el));
 
-    // Dynamic light/dark sticky nav surface based on underlying section
+    // Dynamic light/dark sticky nav surface + subtle scroll progress bar
     const nav = document.getElementById("site-nav");
+    const navProgress = document.getElementById("nav-progress");
     const lightSections = Array.from(document.querySelectorAll(".section-light"));
     function updateNavTone() {
       const y = 32;
@@ -744,6 +848,11 @@
         return r.top <= y && r.bottom >= y;
       });
       nav?.classList.toggle("is-light", onLight);
+      if (navProgress) {
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(1, Math.max(0, window.scrollY / max));
+        navProgress.style.transform = `scaleX(${pct.toFixed(4)})`;
+      }
     }
     window.addEventListener("scroll", updateNavTone, { passive: true });
     updateNavTone();

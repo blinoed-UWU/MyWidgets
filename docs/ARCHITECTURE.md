@@ -1,6 +1,6 @@
-# Архитектура MyWidgets (v2.1.0)
+# Архитектура MyWidgets (v2.4.0)
 
-MyWidgets спроектирован по принципам облегчённой **Clean Architecture** без тяжёлых DI-фреймворков и сторонних runtime-библиотек, чтобы финальный Release APK (R8 + `isShrinkResources = true`) оставался компактным (~1.2–1.4 МБ) и работал на стабильных **120 FPS** от Android 8.0 (API 26) до Android 16 (API 35).
+MyWidgets спроектирован по принципам облегчённой **Clean Architecture** без тяжёлых DI-фреймворков и сторонних runtime-библиотек, чтобы финальный Release APK (R8 + `isShrinkResources = true`) оставался компактным (~1.5 МБ) и работал на стабильных **120 FPS** от Android 8.0 (API 26) до Android 16 (API 35).
 
 ---
 
@@ -11,7 +11,7 @@ flowchart TB
     subgraph Presentation["Presentation Layer · Jetpack Compose (Material 3)"]
         MA[MainActivity & Navigation]
         HS[WidgetsHomeScreen]
-        PS[PresetStudioDialogs & WidgetPreviewCard]
+        PS[PresetStudioDialogs · SettingsDialogs · WidgetPreviewCard]
         SS[ScheduleScreen]
         PY[PythonStudioScreen]
         WC[WidgetConfigureActivity]
@@ -19,7 +19,7 @@ flowchart TB
     end
 
     subgraph Domain["Domain Layer · Pure Kotlin (JVM Testable)"]
-        MD["Models.kt<br/>WidgetKind (21) · WidgetPreset · Lesson<br/>WidgetLayoutTier · WidgetSizeMode"]
+        MD["Models.kt<br/>WidgetKind (27) · WidgetTheme (10) · AppThemeMode (4)<br/>WidgetCornerStyle · EngineRefreshMode · WidgetSizeMode"]
         WSC[WidgetSizeClassifier<br/>2D W×H Engine]
         GNL[GetNextLessonUseCase]
         RPY[RunCustomWidgetScriptUseCase]
@@ -29,7 +29,7 @@ flowchart TB
     end
 
     subgraph Data["Data & Services Layer"]
-        WS["WidgetStore<br/>SharedPreferences + JSON Backup/Restore"]
+        WS["WidgetStore<br/>SharedPreferences + JSON v3 Backup/Restore"]
         WC_NET["WeatherClient (Open-Meteo)"]
         SC_NET["ScheduleSyncClient (.ics / Text)"]
         GH["GitHubUpdater (Atomic OTA)"]
@@ -38,10 +38,10 @@ flowchart TB
         BOOT["BootReceiver<br/>BOOT / PACKAGE_REPLACED / TIME"]
     end
 
-    subgraph Widgets["AppWidgets Layer · RemoteViews (21 Providers)"]
+    subgraph Widgets["AppWidgets Layer · RemoteViews (27 Providers)"]
         BWP[BaseWidgetProvider]
-        WTH["WidgetThemeHelper<br/>2D Size + Auto/Light/Dark/Blur + LRU Bitmaps"]
-        WP["21 AppWidgetProviders<br/>SmartBrief · NextLesson · Weather · FocusTimer ..."]
+        WTH["WidgetThemeHelper<br/>2D Size + 10 Themes + Corner Radius + LRU Bitmaps"]
+        WP["27 AppWidgetProviders<br/>SmartBrief · Water · WorldClock · Breathe · Mood · Goal · Owner ..."]
     end
 
     Presentation --> Domain
@@ -89,4 +89,5 @@ flowchart TB
 - **Надёжные перерисовки (`BootReceiver`)**: перехватывает `BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED` и `LOCALE_CHANGED`.
 - **Настройка с рабочего стола (`WidgetConfigureActivity`)**: поддерживает `widgetFeatures="reconfigurable|configuration_optional"` для переключения тем и пресетов без удаления виджета.
 - **Энергоэффективность**: часы (`TextClock`) и таймер (`Chronometer`) работают на нативных системных компонентах без ежесекундных WakeLock'ов; фоновый движок запускается только при необходимости.
-- **Атомарное OTA-обновление (`GitHubUpdater`)**: загружает APK в `.tmp`, проверяет минимальный размер, ZIP-сигнатуру `PK` и совпадение `packageName` через `PackageManager` перед передачей в установщик через `FileProvider`.
+- **Интерактивный сайт (`site/`)**: автономный статический сайт с WebGL 2.0-шейдером Liquid Glass, песочницей всех 27 виджетов × 10 тем × 5 размеров, живым поиском, симулятором приложения (включая OLED-тему, редактор «Обо мне» и JSON v3) и галереей с Lightbox, публикуемый через `.github/workflows/pages.yml`.
+- **Атомарное OTA-обновление (`GitHubUpdater`)**: загружает APK в `.tmp` (с плавным прогрессом даже без `Content-Length`), проверяет минимальный размер, ZIP-сигнатуру `PK` и совпадение `packageName` через `PackageManager` перед передачей в установщик через `FileProvider`.

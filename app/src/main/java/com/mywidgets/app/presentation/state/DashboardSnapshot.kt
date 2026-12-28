@@ -121,6 +121,7 @@ data class DashboardSnapshot(
     val bgEngineEnabled: Boolean,
     val useFahrenheit: Boolean = false,
     val use12HourClock: Boolean = false,
+    val compactPadding: Boolean = false,
     val cornerStyle: WidgetCornerStyle = WidgetCornerStyle.STANDARD,
     val ownerProfile: OwnerProfile = OwnerProfile(),
     val waterState: WaterTrackerState = WaterTrackerState(),
@@ -132,6 +133,7 @@ data class DashboardSnapshot(
 )
 
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+private val timeFmt12 = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale("ru"))
 private val briefDateFullFmt = DateTimeFormatter.ofPattern("EEE, d MMM", Locale("ru"))
 private val briefDateShortFmt = DateTimeFormatter.ofPattern("d MMM", Locale("ru"))
@@ -185,6 +187,7 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
             moodMap[today.minusDays(offset.toLong()).toString()]?.mood?.symbol ?: "·"
         }
 
+        val use12h = store.isUse12HourClock()
         DashboardSnapshot(
             themes = WidgetKind.entries.associateWith { store.getWidgetTheme(it) },
             presetCounts = WidgetKind.entries.associateWith { k -> allPresets.count { it.kind == k } },
@@ -208,7 +211,7 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
             focusTask = store.getFocusTask(),
             asciiShape = asciiShape,
             previewAscii = AsciiShapeRenderer.render(asciiShape, 0.45f, 6),
-            clockTime = now.format(timeFmt),
+            clockTime = now.format(if (use12h) timeFmt12 else timeFmt),
             clockDate = now.format(dateFmt),
             dayProgressPct = ((now.hour * 60 + now.minute) / 1440f).coerceIn(0f, 1f),
             yearLabel = today.year.toString(),
@@ -233,7 +236,8 @@ suspend fun loadSnapshotAsync(context: Context, store: WidgetStore): DashboardSn
             activeScript = store.getActiveScript(),
             bgEngineEnabled = store.isBackgroundEngineEnabled(),
             useFahrenheit = store.isUseFahrenheit(),
-            use12HourClock = store.isUse12HourClock(),
+            use12HourClock = use12h,
+            compactPadding = store.isCompactWidgetPadding(),
             cornerStyle = store.getWidgetCornerStyle(),
             ownerProfile = store.getOwnerProfile(),
             waterState = store.getWaterState(today),

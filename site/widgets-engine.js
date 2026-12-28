@@ -1,4 +1,4 @@
-/* MyWidgets v2.2 Interactive Widget Engine (all 21 widgets, 6 themes, 5 2D sizes)
+/* MyWidgets v2.4 Interactive Widget Engine (all 27 widgets, 10 themes, 5 2D sizes)
  * Includes faithful JS ports of:
  *   - AsciiShapeRenderer (7 3D Z-buffer shapes + interactive dice roll state machine)
  *   - GetNextLessonUseCase + active lesson progress %
@@ -336,7 +336,10 @@
       day_progress: dayPct,
       temp: `${city.temp > 0 ? "+" : ""}${city.temp}°`,
       weather: city.cond,
-      city: city.name
+      city: city.name,
+      owner: state.ownerProfile.name,
+      owner_bio: state.ownerProfile.bio,
+      water_ml: state.water.currentMl
     };
 
     function evalExpr(raw) {
@@ -578,10 +581,13 @@
       }
       case "clock": {
         const ds = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "short" });
+        const clkStr = state.use12h
+          ? new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }).format(now)
+          : timeStr;
         if (is4x1) {
-          inner = `<div class="mw-row" style="align-items:baseline"><span class="mw-big">${timeStr}</span><span class="mw-sub">${esc(ds)}</span></div>`;
+          inner = `<div class="mw-row" style="align-items:baseline"><span class="mw-big">${clkStr}</span><span class="mw-sub">${esc(ds)}</span></div>`;
         } else {
-          inner = `<div class="mw-big" style="font-size:${is1x1 || is1x2 ? 24 : 38}px">${timeStr}</div><div class="mw-sub">${esc(ds)}</div>`;
+          inner = `<div class="mw-big" style="font-size:${is1x1 || is1x2 ? 22 : state.use12h ? 30 : 38}px">${clkStr}</div><div class="mw-sub">${esc(ds)}</div>`;
         }
         break;
       }

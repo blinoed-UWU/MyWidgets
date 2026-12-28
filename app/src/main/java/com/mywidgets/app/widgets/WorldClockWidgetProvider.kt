@@ -15,6 +15,7 @@ import com.mywidgets.app.presentation.MainActivity
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 class WorldClockWidgetProvider : BaseWidgetProvider() {
 
@@ -34,7 +35,7 @@ class WorldClockWidgetProvider : BaseWidgetProvider() {
     companion object {
         private const val ACTION_CYCLE_CITY = "com.mywidgets.app.WORLD_CLOCK_CYCLE"
         private val fmt24 = DateTimeFormatter.ofPattern("HH:mm")
-        private val fmt12 = DateTimeFormatter.ofPattern("hh:mm a")
+        private val fmt12 = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)

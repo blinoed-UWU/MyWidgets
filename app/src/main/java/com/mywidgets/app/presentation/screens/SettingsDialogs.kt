@@ -2,12 +2,15 @@ package com.mywidgets.app.presentation.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,8 +59,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +76,8 @@ import com.mywidgets.app.domain.model.EngineRefreshMode
 import com.mywidgets.app.domain.model.WidgetCornerStyle
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetTheme
+import com.mywidgets.app.presentation.components.widgetThemeSwatchColor
+import com.mywidgets.app.presentation.state.getActiveWidgetIds
 import com.mywidgets.app.presentation.state.refreshAllWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,8 +105,25 @@ fun SettingsAndBackupDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val systemDark = isSystemInDarkTheme()
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
+
+    val pinnedTotal = remember {
+        WidgetKind.entries.sumOf { getActiveWidgetIds(context, it).size }
+    }
+    val hasNotifAccess = remember {
+        runCatching {
+            val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            enabled?.contains(context.packageName) == true
+        }.getOrDefault(false)
+    }
+    val canInstallOta = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        } else true
+    }
 
     var bgEnabled by remember { mutableStateOf(store.isBackgroundEngineEnabled()) }
     var cornerStyle by remember { mutableStateOf(store.getWidgetCornerStyle()) }
@@ -235,6 +261,25 @@ fun SettingsAndBackupDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // --- Статус системы ---
+                Text("Статус системы", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
+                    border = BorderStroke(1.dp, colors.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        StatusRow("Виджетов на экране", "$pinnedTotal шт.", ok = pinnedTotal > 0)
+                        StatusRow("Уведомления «Моя Школа»", if (hasNotifAccess) "Вкл" else "Не выдан", ok = hasNotifAccess)
+                        StatusRow("Установка OTA-обновлений", if (canInstallOta) "Разрешена" else "Требуется", ok = canInstallOta)
+                    }
+                }
+
+                HorizontalDivider()
+
                 // --- Внешний вид ---
                 Text("Внешний вид", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
                 Text("Тема приложения", fontSize = 11.5.sp, color = colors.onSurfaceVariant)
@@ -242,7 +287,10 @@ fun SettingsAndBackupDialog(
                     items(AppThemeMode.entries, key = { it.id }) { mode ->
                         FilterChip(
                             selected = appThemeMode == mode,
-                            onClick = { onSetAppTheme(mode) },
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSetAppTheme(mode)
+                            },
                             label = { Text(mode.label, fontSize = 12.sp) }
                         )
                     }
@@ -251,13 +299,24 @@ fun SettingsAndBackupDialog(
                 Text("Применить тему ко всем ${WidgetKind.entries.size} виджетам", fontSize = 11.5.sp, color = colors.onSurfaceVariant)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(WidgetTheme.entries, key = { it.id }) { wt ->
+                        val dotColor = widgetThemeSwatchColor(wt, systemDark)
                         FilterChip(
                             selected = false,
                             onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 WidgetKind.entries.forEach { kind -> store.setWidgetTheme(kind, wt) }
                                 refreshAllWidgets(context)
                                 onBackupImported()
                                 Toast.makeText(context, "Всем виджетам задана тема: ${wt.label}", Toast.LENGTH_SHORT).show()
+                            },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor)
+                                        .border(0.8.dp, colors.outline, CircleShape)
+                                )
                             },
                             label = { Text(wt.label, fontSize = 12.sp) }
                         )
@@ -556,6 +615,24 @@ fun SettingsAndBackupDialog(
 }
 
 @Composable
+private fun StatusRow(label: String, value: String, ok: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 11.5.sp, color = colors.onSurfaceVariant)
+        Text(
+            value,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (ok) colors.primary else colors.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
 private fun SettingSwitchRow(
     title: String,
     subtitle: String,
@@ -563,6 +640,7 @@ private fun SettingSwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -571,7 +649,13 @@ private fun SettingSwitchRow(
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
             Text(subtitle, fontSize = 11.sp, color = colors.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCheckedChange(it)
+            }
+        )
     }
 }
 

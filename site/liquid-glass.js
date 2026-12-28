@@ -203,6 +203,29 @@
     if (ctrlBlur) ctrlBlur.addEventListener("input", () => { state.blur = parseFloat(ctrlBlur.value); valBlur.textContent = state.blur.toFixed(1); });
     if (ctrlRim) ctrlRim.addEventListener("input", () => { state.rim = parseFloat(ctrlRim.value); valRim.textContent = state.rim.toFixed(2); });
 
+    const presets = {
+      crystal: { edge: 0.05, blur: 6.0, rim: 0.16 },
+      satin: { edge: 0.025, blur: 11.5, rim: 0.11 },
+      deep: { edge: 0.095, blur: 4.0, rim: 0.26 }
+    };
+    document.querySelectorAll("[data-gl-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = presets[btn.getAttribute("data-gl-preset")];
+        if (!p) return;
+        state.edge = p.edge; state.blur = p.blur; state.rim = p.rim;
+        if (ctrlEdge) { ctrlEdge.value = String(p.edge); valEdge.textContent = p.edge.toFixed(2); }
+        if (ctrlBlur) { ctrlBlur.value = String(p.blur); valBlur.textContent = p.blur.toFixed(1); }
+        if (ctrlRim) { ctrlRim.value = String(p.rim); valRim.textContent = p.rim.toFixed(2); }
+        document.querySelectorAll("[data-gl-preset]").forEach((x) => x.classList.toggle("is-active", x === btn));
+      });
+    });
+
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      canvas.style.display = "none";
+      if (fallback) fallback.hidden = false;
+    });
+
     function updatePointer(clientX, clientY) {
       const r = canvas.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;

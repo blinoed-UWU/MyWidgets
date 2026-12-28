@@ -36,6 +36,13 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x ./gradlew
 
+      - name: Check website JS syntax & SVG assets
+        run: |
+          node --check site/app.js
+          node --check site/widgets-engine.js
+          node --check site/liquid-glass.js
+          python3 -c "import xml.etree.ElementTree as ET; [ET.parse(p) for p in ('docs/assets/hero-banner.svg', 'docs/assets/widget-sizes-showcase.svg')]"
+
       - name: Run unit tests & build Debug/Release APKs
         run: ./gradlew testDebugUnitTest testReleaseUnitTest assembleDebug assembleRelease --stacktrace
 

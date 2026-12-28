@@ -7,8 +7,11 @@ import com.mywidgets.app.domain.model.AppThemeMode
 import com.mywidgets.app.domain.model.AsciiShape
 import com.mywidgets.app.domain.model.EngineRefreshMode
 import com.mywidgets.app.domain.model.FocusTimerState
+import com.mywidgets.app.domain.model.GoalSavingsState
 import com.mywidgets.app.domain.model.Lesson
 import com.mywidgets.app.domain.model.MoodLevel
+import com.mywidgets.app.domain.model.OwnerProfile
+import com.mywidgets.app.domain.model.WaterTrackerState
 import com.mywidgets.app.domain.model.WidgetCornerStyle
 import com.mywidgets.app.domain.model.WidgetKind
 import com.mywidgets.app.domain.model.WidgetLayoutTier
@@ -20,8 +23,10 @@ import com.mywidgets.app.domain.usecase.GetNextLessonUseCase
 import com.mywidgets.app.domain.usecase.MonthMatrixFormatter
 import com.mywidgets.app.domain.usecase.RunCustomWidgetScriptUseCase
 import com.mywidgets.app.domain.usecase.ScriptContext
+import com.mywidgets.app.widgets.BreatheWidgetProvider
 import com.mywidgets.app.widgets.CountdownWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
+import com.mywidgets.app.widgets.GoalSavingsWidgetProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -325,8 +330,11 @@ class DomainAndParsersTest {
     @Test
     fun semverComparison_handlesPrefixesSuffixesAndEquality() {
         assertTrue(GitHubUpdater.isVersionNewer("2.1.0", "2.0.0"))
+        assertTrue(GitHubUpdater.isVersionNewer("2.4.0", "2.3.0"))
+        assertTrue(GitHubUpdater.isVersionNewer("10.0.0", "2.9.9"))
         assertTrue(GitHubUpdater.isVersionNewer("v2.1", "2.0.9"))
         assertTrue(GitHubUpdater.isVersionNewer("1.3.2-rc1", "1.3.1"))
+        assertFalse(GitHubUpdater.isVersionNewer("v2.4.0", "2.4.0"))
         assertFalse(GitHubUpdater.isVersionNewer("2.1.0", "2.1.0"))
         assertFalse(GitHubUpdater.isVersionNewer("1.2.9", "1.3.0"))
     }
@@ -471,5 +479,32 @@ class DomainAndParsersTest {
         assertNull(res.error)
         assertEquals("Mark", res.title)
         assertEquals("Dev · 1250 мл", res.body)
+    }
+
+    // 10. v2.4.0 lifestyle helpers & default state invariants
+    @Test
+    fun lifestyleHelpers_formatAmountsClampBreatheAndPreserveDefaults() {
+        assertEquals("0", GoalSavingsWidgetProvider.formatAmount(0L))
+        assertEquals("500", GoalSavingsWidgetProvider.formatAmount(500L))
+        assertEquals("12 500", GoalSavingsWidgetProvider.formatAmount(12500L))
+        assertEquals("1 000 000", GoalSavingsWidgetProvider.formatAmount(1_000_000L))
+
+        assertEquals("Вдох · 4с", BreatheWidgetProvider.phaseLabel(0))
+        assertEquals("Пауза · 4с", BreatheWidgetProvider.phaseLabel(1))
+        assertEquals("Выдох · 4с", BreatheWidgetProvider.phaseLabel(2))
+        assertEquals("Пауза · 4с", BreatheWidgetProvider.phaseLabel(3))
+        assertEquals("Вдох · 4с", BreatheWidgetProvider.phaseLabel(-5))
+        assertEquals("Пауза · 4с", BreatheWidgetProvider.phaseLabel(99))
+        assertEquals("◉ ○ ○ ○", BreatheWidgetProvider.phaseDots(0))
+        assertEquals("● ◉ ○ ○", BreatheWidgetProvider.phaseDots(1))
+        assertEquals("● ● ● ◉", BreatheWidgetProvider.phaseDots(3))
+
+        val owner = OwnerProfile()
+        assertTrue(owner.name.isNotBlank())
+        assertTrue(owner.handle.startsWith("@"))
+        val water = WaterTrackerState()
+        assertTrue(water.goalMl >= 500 && water.stepMl >= 50)
+        val goal = GoalSavingsState()
+        assertTrue(goal.targetAmount > 0L && goal.stepAmount > 0L && goal.currency.isNotBlank())
     }
 }

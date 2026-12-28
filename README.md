@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/assets/hero-banner.svg" alt="MyWidgets v2.3.0 — Minimalist Android Widget Hub" width="100%"/>
+<img src="docs/assets/hero-banner.svg" alt="MyWidgets v2.4.0 — Minimalist Android Widget Hub" width="100%"/>
 
 <br/>
 
 [![Website](https://img.shields.io/badge/Live%20Site-blinoed--UWU.github.io-0071E3?style=for-the-badge&logo=googlechrome&logoColor=white)](https://blinoed-uwu.github.io/MyWidgets/)
-[![Release](https://img.shields.io/badge/release-v2.3.0-5B7CFA?style=for-the-badge&logo=github)](https://github.com/blinoed-UWU/MyWidgets/releases/latest)
+[![Release](https://img.shields.io/badge/release-v2.4.0-5B7CFA?style=for-the-badge&logo=github)](https://github.com/blinoed-UWU/MyWidgets/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%E2%80%9316%20(API%2026%E2%80%9335)-34D399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/blinoed-UWU/MyWidgets/releases/latest)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](app/build.gradle.kts)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](app/build.gradle.kts)
@@ -15,7 +15,7 @@
 <br/>
 
 [Интерактивный сайт](https://blinoed-uwu.github.io/MyWidgets/) ·
-[Возможности](#возможности-и-что-нового-в-v230) ·
+[Возможности](#возможности-и-что-нового-в-v240) ·
 [2D-движок и 10 тем](#2d-масштабирование-и-10-тем) ·
 [Каталог виджетов (27)](#каталог-всех-27-виджетов) ·
 [Установка и OTA](#установка-и-ota-обновления) ·
@@ -29,11 +29,24 @@
 ---
 
 > [!NOTE]
-> **English TL;DR:** **MyWidgets** is a lightweight (~1.4 MB R8 Release), zero-ads, 120 FPS Jetpack Compose Android widget hub (Android 8.0–16 / API 26–35) featuring **27 customizable AppWidgets**, a true **2D responsive sizing engine** (`1×1`, `2×1`–`4×1`, `1×2`–`1×4`, `2×2`, `4×2`), **10 widget themes** (**Auto / Light / Dark / Pure OLED Black / Mono Ink / Warm Paper / Nord / Emerald / Frosted Glass / Liquid Glass**) + **4 app themes** (incl. **OLED Black**), **Preset Studio** with 8 curated palettes and photo backgrounds, global settings (`°C/°F`, `24h/12h`, corner radius, Sunday-first, engine refresh mode, owner profile & About/Developer hub), **Open-Meteo** weather, `.ics` / notification school schedule sync, JSON v3 backup/restore, GitHub OTA updates, and a built-in live **Python DSL** widget studio. [Try the Interactive Site →](https://blinoed-uwu.github.io/MyWidgets/) · [Download latest APK →](https://github.com/blinoed-UWU/MyWidgets/releases/latest)
+> **English TL;DR:** **MyWidgets** is a lightweight (~1.5 MB R8 Release), zero-ads, 120 FPS Jetpack Compose Android widget hub (Android 8.0–16 / API 26–35) featuring **27 customizable AppWidgets**, a true **2D responsive sizing engine** (`1×1`, `2×1`–`4×1`, `1×2`–`1×4`, `2×2`, `4×2`), **10 widget themes** (**Auto / Light / Dark / Pure OLED Black / Mono Ink / Warm Paper / Nord / Emerald / Frosted Glass / Liquid Glass**) + **4 app themes** (incl. **OLED Black**), **Preset Studio** with 8 curated palettes and photo backgrounds, full **System Status** diagnostics & global settings (`°C/°F`, `24h/12h`, corner radius, Sunday-first, engine refresh mode, owner profile & About/Developer hub), **Open-Meteo** weather, `.ics` / notification school schedule sync, JSON v3 backup/restore, GitHub OTA updates, and a built-in live **Python DSL** widget studio. [Try the Interactive Site →](https://blinoed-uwu.github.io/MyWidgets/) · [Download latest APK →](https://github.com/blinoed-UWU/MyWidgets/releases/latest)
 
 ---
 
-## Возможности и что нового в v2.3.0
+## Возможности и что нового в v2.4.0
+
+- **Полировка качества, багфиксы и 0 предупреждений компилятора:**
+  - Полночный автосброс и обновление всех зависимых от даты виджетов (`Вода`, `Настроение`, `Дыхание`, `Привычки`, `Отсчёт`, `Прогресс дня/года`, `Матрица месяца`, `Недельная полоса`, `Сводка дня`) в `WidgetEngineService`.
+  - Точный предпросмотр `12ч / 24ч` (`Locale.US` `AM/PM`), компактных отступов (`compactPadding`) и сатинового блика `Матовое стекло` прямо внутри приложения.
+  - Плавный прогресс загрузки OTA-обновления даже при отсутствии `Content-Length`.
+  - Очищены 11 неиспользуемых модификаторов в `WidgetPreviewCard.kt`.
+- **Визуал, тактильный отклик и диагностика в приложении:**
+  - Блок **«Статус системы»** в настройках: число закреплённых виджетов, статус доступа к уведомлениям («Моя Школа») и разрешение на OTA-установку.
+  - Цветные точки-образцы во всех 10 чипах тем (на главном экране, в настройках и конфигураторе `WidgetConfigureActivity`).
+  - Плавное пружинное изменение размера превью (`animateContentSize`), быстрый `Crossfade` вкладок (160 мс) и тактильный отклик (`HapticFeedback`).
+  - 5-й шаблон Python Studio **«Профиль и вода»** и обновлённый промпт ИИ (`{owner}`, `{owner_bio}`, `{water_ml}`).
+- **Улучшенный интерактивный сайт [blinoed-uwu.github.io/MyWidgets](https://blinoed-uwu.github.io/MyWidgets/):**
+  - **Живой поиск** по всем 27 виджетам, **3 оптических пресета** WebGL Liquid Glass (`Кристалл / Сатин / Глубокий`), живой **4-секундный тик** виджета «Дыхание 4-4-4», **OLED-тема** и редактор профиля **«Обо мне»** прямо в симуляторе телефона, переменные `{owner}` / `{water_ml}` в Python, `aria-selected`, skip-link, возврат фокуса в Lightbox, полоса прогресса скролла и JSON-LD SEO.
 
 - **6 новых виджетов на все случаи жизни (всего 27):**
   - **Трекер воды** (`WaterTracker`) — дневная норма (+250/+500 мл, −шаг) с автосбросом в полночь и настройкой нормы.
@@ -121,7 +134,7 @@
 
 ## Установка и OTA-обновления
 
-1. Перейдите в раздел **[Releases](https://github.com/blinoed-UWU/MyWidgets/releases/latest)** и скачайте `MyWidgets.apk` (`v2.3.0`).
+1. Перейдите в раздел **[Releases](https://github.com/blinoed-UWU/MyWidgets/releases/latest)** и скачайте `MyWidgets.apk` (`v2.4.0`).
 2. Установите APK на устройство с **Android 8.0 – Android 16 (API 26–35)**.
 3. **Автообновление (OTA):** встроенный `GitHubUpdater` проверяет новые релизы, атомарно загружает `.tmp`, проверяет ZIP-заголовок и `packageName`, после чего запускает установку поверх текущей версии **без потери настроек** (единый ключ подписи начиная с `v1.3.1`).
 4. **Резервная копия:** в шапке приложения доступен экспорт и импорт всех пресетов, расписания, задач, привычек, заметок, ярлыков дока, таймера и Python-скриптов в один файл `.json`.
@@ -271,7 +284,7 @@ cd MyWidgets
 
 ## Документация и участие
 
-- **[CHANGELOG.md](CHANGELOG.md)** — полная история версий (`v1.0.0` → `v2.3.0`)
+- **[CHANGELOG.md](CHANGELOG.md)** — полная история версий (`v1.0.0` → `v2.4.0`)
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — гайд для контрибьюторов и инварианты проекта
 - **[docs/OEM_SETUP.md](docs/OEM_SETUP.md)** — настройка на Xiaomi, Samsung, Huawei, Honor, OnePlus и Android 13+
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — детальное описание архитектуры и 2D-движка

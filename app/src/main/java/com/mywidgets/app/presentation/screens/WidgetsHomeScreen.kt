@@ -1,6 +1,12 @@
 package com.mywidgets.app.presentation.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -50,7 +57,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -69,6 +79,7 @@ import com.mywidgets.app.domain.usecase.DateParser
 import com.mywidgets.app.presentation.components.WidgetPreviewSize
 import com.mywidgets.app.presentation.components.WidgetSizePreviewSelector
 import com.mywidgets.app.presentation.components.WidgetThemePreviewCard
+import com.mywidgets.app.presentation.components.widgetThemeSwatchColor
 import com.mywidgets.app.presentation.state.DashboardSnapshot
 import com.mywidgets.app.presentation.state.loadSnapshotAsync
 import com.mywidgets.app.presentation.state.pinWidget
@@ -178,6 +189,8 @@ fun WidgetsHomeScreen(
     }
 
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val systemDark = isSystemInDarkTheme()
 
     // Adaptive grid: 1 column on phones, 2-3 balanced columns on foldables, landscape, and tablets
     LazyVerticalGrid(
@@ -392,11 +405,22 @@ fun WidgetsHomeScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    WidgetThemePreviewCard(
-                        preset = defaultPreset,
-                        snapshot = snapshot,
-                        previewSize = previewSize
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = 0.85f,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            )
+                    ) {
+                        WidgetThemePreviewCard(
+                            preset = defaultPreset,
+                            snapshot = snapshot,
+                            previewSize = previewSize
+                        )
+                    }
 
                     Spacer(Modifier.height(10.dp))
                     LazyRow(
@@ -404,12 +428,23 @@ fun WidgetsHomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         items(WidgetTheme.entries, key = { it.id }) { t ->
+                            val dotColor = widgetThemeSwatchColor(t, systemDark)
                             FilterChip(
                                 selected = currentTheme == t,
                                 onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     store.setWidgetTheme(kind, t)
                                     refreshWidget(context, kind)
                                     snapshotTick++
+                                },
+                                leadingIcon = {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                            .border(0.8.dp, colors.outline, CircleShape)
+                                    )
                                 },
                                 label = { Text(t.label, fontSize = 11.sp) }
                             )

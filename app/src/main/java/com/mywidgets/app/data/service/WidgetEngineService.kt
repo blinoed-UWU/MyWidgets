@@ -24,13 +24,17 @@ import com.mywidgets.app.widgets.DailyScheduleWidgetProvider
 import com.mywidgets.app.widgets.DayProgressWidgetProvider
 import com.mywidgets.app.widgets.DeviceStatsWidgetProvider
 import com.mywidgets.app.widgets.FocusTimerWidgetProvider
+import com.mywidgets.app.widgets.HabitTrackerWidgetProvider
 import com.mywidgets.app.widgets.MonthDotMatrixWidgetProvider
+import com.mywidgets.app.widgets.MoodCheckInWidgetProvider
 import com.mywidgets.app.widgets.NextLessonWidgetProvider
 import com.mywidgets.app.widgets.SmartBriefWidgetProvider
+import com.mywidgets.app.widgets.WaterTrackerWidgetProvider
 import com.mywidgets.app.widgets.WeatherWidgetProvider
 import com.mywidgets.app.widgets.WeekStripWidgetProvider
 import com.mywidgets.app.widgets.WorldClockWidgetProvider
 import com.mywidgets.app.widgets.YearProgressWidgetProvider
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -173,6 +177,7 @@ class WidgetEngineService : Service() {
             var lastPeriodicRefreshAt = 0L
             var lastWeatherRefreshAt = 0L
             var lastBreatheTickAt = 0L
+            var lastDate = LocalDate.now()
 
             while (isActive) {
                 val store = WidgetStore(applicationContext)
@@ -182,6 +187,22 @@ class WidgetEngineService : Service() {
                 }
 
                 val now = System.currentTimeMillis()
+                val today = LocalDate.now()
+                if (today != lastDate) {
+                    lastDate = today
+                    runCatching {
+                        WaterTrackerWidgetProvider.updateAll(applicationContext)
+                        MoodCheckInWidgetProvider.updateAll(applicationContext)
+                        BreatheWidgetProvider.updateAll(applicationContext)
+                        HabitTrackerWidgetProvider.updateAll(applicationContext)
+                        CountdownWidgetProvider.updateAll(applicationContext)
+                        DayProgressWidgetProvider.updateAll(applicationContext)
+                        YearProgressWidgetProvider.updateAll(applicationContext)
+                        MonthDotMatrixWidgetProvider.updateAll(applicationContext)
+                        WeekStripWidgetProvider.updateAll(applicationContext)
+                        SmartBriefWidgetProvider.updateAll(applicationContext)
+                    }
+                }
                 val screenOn = powerManager.isInteractive
                 val inApp = AppVisibility.isForeground.get()
                 val refreshIntervalMs = store.getEngineRefreshMode().intervalMs

@@ -4,17 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyWidgets — Минималистичные виджеты для Android</title>
-  <meta name="description" content="MyWidgets v2.3.0 — 27 живых виджетов для Android 8–16 с 10 темами (включая Чёрный OLED, Контраст, Бумага, Норд, Изумруд, Матовое стекло и Liquid Glass), 2D-масштабированием, студией пресетов и Python-скриптами." />
+  <meta name="description" content="MyWidgets v2.4.0 — 27 живых виджетов для Android 8–16 с 10 темами (включая Чёрный OLED, Контраст, Бумага, Норд, Изумруд, Матовое стекло и Liquid Glass), 2D-масштабированием, студией пресетов и Python-скриптами." />
   <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href="https://blinoed-uwu.github.io/MyWidgets/" />
   <meta property="og:title" content="MyWidgets — Виджеты, которые выглядят как часть системы" />
-  <meta property="og:description" content="21 виджет, Чёрный OLED, Матовое стекло, Liquid Glass, интерактивный симулятор и живой Python DSL." />
+  <meta property="og:description" content="27 виджетов, 10 тем (OLED, Контраст, Бумага, Норд, Изумруд, Матовое и Liquid Glass), интерактивный симулятор и живой Python DSL." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://blinoed-uwu.github.io/MyWidgets/" />
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"MyWidgets","operatingSystem":"Android 8.0–16","applicationCategory":"UtilitiesApplication","softwareVersion":"2.4.0","url":"https://blinoed-uwu.github.io/MyWidgets/","downloadUrl":"https://github.com/blinoed-UWU/MyWidgets/releases/latest","offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"}}
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23000000'/%3E%3Crect x='14' y='14' width='16' height='16' rx='4' fill='%23FFFFFF'/%3E%3Crect x='34' y='14' width='16' height='16' rx='4' fill='%23FFFFFF' fill-opacity='.42'/%3E%3Crect x='14' y='34' width='16' height='16' rx='4' fill='%23FFFFFF' fill-opacity='.42'/%3E%3Crect x='34' y='34' width='16' height='16' rx='4' fill='%23FFFFFF'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <a class="skip-link" href="#sandbox">Перейти к виджетам</a>
   <!-- Sticky Apple-style translucent navigation -->
   <header class="site-nav" id="site-nav">
+    <div class="nav-progress" id="nav-progress" aria-hidden="true"></div>
     <div class="nav-inner">
       <a href="#top" class="nav-brand" aria-label="MyWidgets">
         <svg class="brand-mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -34,7 +41,7 @@
       </nav>
       <div class="nav-actions">
         <a href="https://github.com/blinoed-UWU/MyWidgets" class="nav-gh" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" class="nav-cta" target="_blank" rel="noopener">Скачать v2.3</a>
+        <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" class="nav-cta" target="_blank" rel="noopener">Скачать v2.4</a>
       </div>
       <button class="nav-burger" id="nav-burger" type="button" aria-label="Открыть меню" aria-expanded="false">
         <span></span><span></span>
@@ -46,7 +53,7 @@
       <a href="#simulator">Попробовать GUI</a>
       <a href="#gallery">Фото приложения</a>
       <a href="#specs">Под капотом</a>
-      <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK v2.3.0</a>
+      <a href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK v2.4.0</a>
     </div>
   </header>
 
@@ -56,11 +63,11 @@
       <div class="hero-backdrop" id="hero-backdrop" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="hero-copy reveal">
-          <p class="hero-kicker">Android 8–16 · Версия 2.3</p>
+          <p class="hero-kicker">Android 8–16 · Версия 2.4</p>
           <h1 class="hero-title">Виджеты,<br />которые дышат<br />вместе с экраном.</h1>
           <p class="hero-lead">27 живых виджетов на все случаи жизни — без рекламы и лишнего шума. 10 тем, включая Чёрный OLED, Контраст, Бумагу, Норд, Изумруд, Матовое стекло и Liquid Glass.</p>
           <div class="hero-buttons">
-            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK · 1.4 МБ</a>
+            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать APK · 1.5 МБ</a>
             <a class="btn-secondary" href="#simulator">Открыть симулятор GUI</a>
           </div>
           <div class="hero-theme-switch" role="group" aria-label="Тема витрины">
@@ -100,16 +107,16 @@
             <span class="control-label">Тема виджетов (10 стилей)</span>
             <div class="seg-track seg-scroll" id="sandbox-theme-track" role="tablist" aria-label="Тема виджетов">
               <div class="seg-thumb" aria-hidden="true"></div>
-              <button type="button" class="seg-btn" data-theme="auto">Авто</button>
-              <button type="button" class="seg-btn" data-theme="light">Светлая</button>
-              <button type="button" class="seg-btn" data-theme="dark">Тёмная</button>
-              <button type="button" class="seg-btn is-active" data-theme="oled">Чёрный</button>
-              <button type="button" class="seg-btn" data-theme="mono_ink">Контраст</button>
-              <button type="button" class="seg-btn" data-theme="paper">Бумага</button>
-              <button type="button" class="seg-btn" data-theme="nord">Норд</button>
-              <button type="button" class="seg-btn" data-theme="emerald">Изумруд</button>
-              <button type="button" class="seg-btn" data-theme="blur">Матовое стекло</button>
-              <button type="button" class="seg-btn" data-theme="liquid_glass">Liquid Glass</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="auto"><span class="t-dot t-dot-auto"></span>Авто</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="light"><span class="t-dot t-dot-light"></span>Светлая</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="dark"><span class="t-dot t-dot-dark"></span>Тёмная</button>
+              <button type="button" role="tab" aria-selected="true" class="seg-btn is-active" data-theme="oled"><span class="t-dot t-dot-oled"></span>Чёрный</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="mono_ink"><span class="t-dot t-dot-mono_ink"></span>Контраст</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="paper"><span class="t-dot t-dot-paper"></span>Бумага</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="nord"><span class="t-dot t-dot-nord"></span>Норд</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="emerald"><span class="t-dot t-dot-emerald"></span>Изумруд</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="blur"><span class="t-dot t-dot-blur"></span>Матовое стекло</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-btn" data-theme="liquid_glass"><span class="t-dot t-dot-liquid_glass"></span>Liquid Glass</button>
             </div>
           </div>
 
@@ -137,13 +144,16 @@
             </div>
           </div>
 
-          <div class="cat-pills" id="sandbox-cat-pills" role="tablist" aria-label="Категории виджетов">
-            <button type="button" class="cat-pill is-active" data-cat="all">Все (27)</button>
-            <button type="button" class="cat-pill" data-cat="study">Учёба</button>
-            <button type="button" class="cat-pill" data-cat="productivity">Продуктивность</button>
-            <button type="button" class="cat-pill" data-cat="life">Жизнь</button>
-            <button type="button" class="cat-pill" data-cat="weather_time">Погода и время</button>
-            <button type="button" class="cat-pill" data-cat="design">Дизайн и код</button>
+          <div class="sandbox-search-row">
+            <div class="cat-pills" id="sandbox-cat-pills" role="tablist" aria-label="Категории виджетов">
+              <button type="button" role="tab" aria-selected="true" class="cat-pill is-active" data-cat="all">Все (27)</button>
+              <button type="button" role="tab" aria-selected="false" class="cat-pill" data-cat="study">Учёба</button>
+              <button type="button" role="tab" aria-selected="false" class="cat-pill" data-cat="productivity">Продуктивность</button>
+              <button type="button" role="tab" aria-selected="false" class="cat-pill" data-cat="life">Жизнь</button>
+              <button type="button" role="tab" aria-selected="false" class="cat-pill" data-cat="weather_time">Погода и время</button>
+              <button type="button" role="tab" aria-selected="false" class="cat-pill" data-cat="design">Дизайн и код</button>
+            </div>
+            <input type="search" id="sandbox-search" class="sandbox-search" placeholder="Поиск виджета..." aria-label="Поиск виджета" />
           </div>
         </div>
 
@@ -165,6 +175,11 @@
           <canvas id="gl-glass-canvas" aria-label="Интерактивная WebGL-демонстрация Liquid Glass"></canvas>
           <div class="glass-lab-overlay" id="glass-lab-fallback" hidden></div>
           <div class="glass-lab-hint">Двигайте указатель — линза преломляет свет</div>
+          <div class="glass-presets" role="group" aria-label="Оптические пресеты">
+            <button type="button" class="gl-preset-btn is-active" data-gl-preset="crystal">Кристалл</button>
+            <button type="button" class="gl-preset-btn" data-gl-preset="satin">Сатин</button>
+            <button type="button" class="gl-preset-btn" data-gl-preset="deep">Глубокий</button>
+          </div>
           <div class="glass-sliders">
             <label>
               <span>Преломление <b id="val-edge">0.05</b></span>
@@ -235,7 +250,7 @@
             <div class="phone-topbar">
               <div class="phone-top-title">
                 <span id="phone-title">MyWidgets</span>
-                <span class="phone-ver">v2.3.0</span>
+                <span class="phone-ver">v2.4.0</span>
               </div>
               <div class="phone-top-actions">
                 <button type="button" id="sim-theme-btn" class="phone-icon-btn" aria-label="Сменить тему приложения" title="Тема приложения">◐</button>
@@ -296,7 +311,7 @@
             <p>Авто, Светлая, Тёмная, Чёрный (OLED), Контраст, Бумага, Норд, Изумруд, Матовое стекло и многослойный Liquid Glass.</p>
           </div>
           <div class="spec-item">
-            <span class="spec-num">1.4 МБ</span>
+            <span class="spec-num">1.5 МБ</span>
             <h3>релизный APK с R8</h3>
             <p>Минимум кода, нулевая реклама и трекеры, 120 FPS интерфейс на Jetpack Compose Material 3 и кэшированные превью изображений.</p>
           </div>
@@ -313,7 +328,7 @@
             <p>Бесплатно, открытый код под лицензией MIT, автоматические OTA-обновления прямо из приложения.</p>
           </div>
           <div class="download-band-actions">
-            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать MyWidgets v2.3.0</a>
+            <a class="btn-primary" href="https://github.com/blinoed-UWU/MyWidgets/releases/latest" target="_blank" rel="noopener">Скачать MyWidgets v2.4.0</a>
             <a class="btn-secondary" href="https://github.com/blinoed-UWU/MyWidgets" target="_blank" rel="noopener">Открыть репозиторий</a>
           </div>
         </div>

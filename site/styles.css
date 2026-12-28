@@ -1,4 +1,4 @@
-/* MyWidgets v2.2 — Apple Editorial Design System
+/* MyWidgets v2.4 — Apple Editorial Design System
  * Pure porcelain (#F5F5F7) + true OLED black (#000000), crisp hairline borders,
  * authentic Frosted Glass & Liquid Glass surfaces, Emil Kowalski motion tokens.
  */
@@ -52,7 +52,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: fixed;
+  top: -60px;
+  left: 16px;
+  z-index: 120;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: top 160ms var(--ease-out);
+}
+.skip-link:focus { top: 12px; }
+
 /* ---------- Navigation ---------- */
+.nav-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-dark));
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
 .site-nav {
   position: fixed;
   top: 0;
@@ -360,6 +386,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .seg-btn {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 14px;
   border-radius: 999px;
   font-size: 13px;
@@ -367,6 +396,60 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   white-space: nowrap;
   color: rgba(245, 245, 247, 0.72);
   transition: color 180ms ease;
+}
+.t-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+.t-dot-auto { background: linear-gradient(135deg, #6e8eff, #3b5bdb); }
+.t-dot-light { background: #ffffff; }
+.t-dot-dark { background: #1b1c22; }
+.t-dot-oled { background: #000000; border-color: rgba(255, 255, 255, 0.4); }
+.t-dot-mono_ink { background: linear-gradient(135deg, #ffffff 50%, #000000 50%); }
+.t-dot-paper { background: #f2ece0; }
+.t-dot-nord { background: #88c0d0; }
+.t-dot-emerald { background: #34d399; }
+.t-dot-blur { background: linear-gradient(135deg, #dce5f8, #9eb2d4); }
+.t-dot-liquid_glass { background: linear-gradient(135deg, #ffffff, #5ac8fa); }
+
+.sandbox-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sandbox-search {
+  min-width: 210px;
+  max-width: 260px;
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #fff;
+  color: var(--ink-light);
+  font-family: inherit;
+  font-size: 13px;
+}
+.sandbox-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 16px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 15px;
+}
+.wp-alpine .sandbox-empty { color: rgba(15, 23, 42, 0.8); }
+.sandbox-reset-btn {
+  margin-left: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .seg-btn.is-active { color: #fff; }
 .section-light .seg-btn { color: var(--ink-light-2); }
@@ -833,6 +916,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   white-space: nowrap;
   pointer-events: none;
 }
+.glass-presets {
+  position: absolute;
+  left: 50%;
+  bottom: 102px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.gl-preset-btn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  transition: background 160ms ease, color 160ms ease;
+}
+.gl-preset-btn.is-active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
 .glass-sliders {
   position: absolute;
   left: 18px;
@@ -967,6 +1076,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: var(--p-fg);
   transition: background 240ms var(--ease-out), color 240ms var(--ease-out);
 }
+.phone-frame[data-app-theme="oled"] {
+  --p-bg: #000000;
+  --p-surface: #0b0b0e;
+  --p-surface-2: #16161c;
+  --p-fg: #ffffff;
+  --p-sec: #a1a1aa;
+  --p-line: #26262e;
+  --p-acc: #ffffff;
+}
+.phone-frame[data-app-theme="oled"] .p-btn { color: #000000; }
+.phone-frame[data-app-theme="oled"] .p-chip.is-active { color: #000000; }
 .phone-frame[data-app-theme="light"] {
   --p-bg: #f4f6fb;
   --p-surface: #ffffff;
@@ -1409,7 +1529,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .shot-thumb { padding: 12px; aspect-ratio: auto; min-height: 210px; }
   .shot-thumb .mw-size-2x2 { min-height: 86px; }
   .shot-thumb .mw-big { font-size: 21px !important; }
-  .glass-lab { height: 390px; }
+  .glass-lab { height: 444px; }
+  .glass-presets { bottom: 208px; }
   .glass-sliders { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
   .download-band { padding: 26px 22px; }
   .phone-frame { width: 100%; max-width: 344px; height: 670px; }

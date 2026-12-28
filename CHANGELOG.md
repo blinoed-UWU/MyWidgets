@@ -5,6 +5,23 @@
 
 ---
 
+## [2.4.0] — 2026-12-28
+
+### Исправлено и очищено
+- **Полночное обновление в `WidgetEngineService`:** при смене даты автоматически обновляются `WaterTracker`, `MoodCheckIn`, `Breathe`, `HabitTracker`, `Countdown`, `DayProgress`, `YearProgress`, `MonthDotMatrix`, `WeekStrip` и `SmartBrief`.
+- **12ч формат и компактные отступы в превью:** `DashboardSnapshot` учитывает `use12HourClock` (с `Locale.US` `AM/PM` в `WorldClockWidgetProvider` и превью) и `compactPadding`.
+- **Плавный прогресс OTA (`GitHubUpdater`):** корректная асимптотическая шкала загрузки при отсутствующем `Content-Length`.
+- Удалены 11 неиспользуемых модификаторов из `WidgetPreviewCard.kt`; синхронизированы `aiPrompt` и комментарии в `WidgetStore` (`v2.4`, `{owner}`, `{owner_bio}`, `{water_ml}`).
+
+### Улучшено
+- **Блок «Статус системы»** в настройках (закреплённые виджеты, доступ к уведомлениям, OTA-разрешение).
+- **Цветные точки-образцы** в чипах всех 10 тем (`WidgetsHomeScreen`, `SettingsDialogs`, `WidgetConfigureActivity`), тактильный отклик (`HapticFeedback`), пружинная анимация превью (`animateContentSize`) и `Crossfade` (160 мс) при переключении вкладок.
+- **Сатиновый блик `Матовое стекло`** в превью Compose и 5-й шаблон Python Studio **«Профиль и вода»**.
+- **Интерактивный сайт (`site/`):** живой поиск по 27 виджетам, 3 оптических пресета WebGL (`Кристалл / Сатин / Глубокий`), живой 4с тик «Дыхания 4-4-4», OLED-тема и редактор «Обо мне» в симуляторе телефона, `{owner}` / `{water_ml}` в Python, доступность (`skip-link`, `aria-selected`, возврат фокуса в Lightbox), полоса прогресса скролла, `canonical` + JSON-LD.
+- **GitHub & CI:** добавлена проверка `node --check site/*.js` и XML-валидация SVG в `android-ci.yml`, обновлены `bug_report.yml`, `ARCHITECTURE.md`, `OEM_SETUP.md`, `CONTRIBUTING.md`, `README.md` и баннеры `docs/assets/*.svg`.
+
+---
+
 ## [2.3.0] — 2026-12-24
 
 ### Добавлено

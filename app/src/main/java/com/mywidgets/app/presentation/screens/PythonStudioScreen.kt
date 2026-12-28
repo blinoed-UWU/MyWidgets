@@ -158,6 +158,17 @@ private val PYTHON_TEMPLATES = listOf(
             body = f"{temp}, {weather} · Заряд {battery}%"
             footer = f"{weekday} · {time}"
         """.trimIndent()
+    ),
+    PythonTemplate(
+        id = "owner_water",
+        title = "Профиль и вода",
+        subtitle = "Имя из «Обо мне», вода за день, город и температура",
+        code = """
+            title = f"{owner} · {time}"
+            body = f"Вода: {water_ml} мл · {temp} ({city})"
+            badge = f"{battery}%"
+            footer = owner_bio
+        """.trimIndent()
     )
 )
 
@@ -255,6 +266,7 @@ fun PythonStudioScreen(store: WidgetStore, externalReloadTick: Int = 0) {
    - next_lesson (название следующего урока), lessons_left (сколько осталось)
    - day_progress (процент прошедшего дня 0..100)
    - temp (температура, напр. +12°), weather (условие), city (город)
+   - owner (имя из профиля), owner_bio (статус), water_ml (вода за день в мл)
 3. Поддерживаемый синтаксис:
    - присваивание, f-строки f"...", обычные строки, скобки (...)
    - арифметика +, -, *, /, //, %

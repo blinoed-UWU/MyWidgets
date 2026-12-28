@@ -139,7 +139,7 @@ class GitHubUpdater {
                     throw IllegalStateException("Ошибка загрузки APK (${conn.responseCode})")
                 }
 
-                val total = conn.contentLengthLong.takeIf { it > 0L } ?: 1L
+                val total = conn.contentLengthLong
                 var downloaded = 0L
                 var lastReportedPct = -1f
                 conn.inputStream.use { input ->
@@ -150,7 +150,11 @@ class GitHubUpdater {
                             if (read <= 0) break
                             output.write(buf, 0, read)
                             downloaded += read
-                            val pct = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            val pct = if (total > 0L) {
+                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                (downloaded.toFloat() / (downloaded + 512_000L)).coerceIn(0.05f, 0.95f)
+                            }
                             if (pct - lastReportedPct >= 0.02f || pct >= 1f) {
                                 lastReportedPct = pct
                                 withContext(Dispatchers.Main) { onProgress(pct) }
@@ -159,6 +163,7 @@ class GitHubUpdater {
                         output.flush()
                     }
                 }
+                withContext(Dispatchers.Main) { onProgress(1f) }
             } finally {
                 conn.disconnect()
             }

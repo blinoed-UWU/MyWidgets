@@ -71,7 +71,6 @@ private val EXPLICIT_PREVIEW_SIZES = listOf(
 
 private val ALL_PREVIEW_SIZES = WidgetPreviewSize.entries
 
-private val CardShape = RoundedCornerShape(20.dp)
 private val TrayShape = RoundedCornerShape(18.dp)
 private val PillShape = RoundedCornerShape(10.dp)
 private val MicroPillShape = RoundedCornerShape(7.dp)
@@ -79,6 +78,8 @@ private val ProgressShape = RoundedCornerShape(999.dp)
 
 private val BlurLightBrush = Brush.linearGradient(listOf(Color(0xDAFFFFFF), Color(0xACE6ECF8), Color(0xCCF4F7FC)))
 private val BlurDarkBrush = Brush.linearGradient(listOf(Color(0xDA141720), Color(0xB81C2130)))
+private val BlurLightSheen = Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x00FFFFFF)))
+private val BlurDarkSheen = Brush.verticalGradient(listOf(Color(0x1CFFFFFF), Color(0x00FFFFFF)))
 private val LiquidLightBrush = Brush.linearGradient(listOf(Color(0xB8ECF4FF), Color(0x78FFFFFF), Color(0xA6DBEAFE)))
 private val LiquidDarkBrush = Brush.linearGradient(listOf(Color(0xBA101624), Color(0x8A1B253A), Color(0xB00D1320)))
 private val LiquidLightBorderBrush = Brush.linearGradient(listOf(Color(0xF5FFFFFF), Color(0x6693C5FD), Color(0xD8FFFFFF)))
@@ -86,60 +87,27 @@ private val LiquidDarkBorderBrush = Brush.linearGradient(listOf(Color(0x99FFFFFF
 private val LiquidLightGleam = Brush.verticalGradient(listOf(Color(0x88FFFFFF), Color(0x00FFFFFF)))
 private val LiquidDarkGleam = Brush.verticalGradient(listOf(Color(0x42FFFFFF), Color(0x00FFFFFF)))
 
-private val LightBgModifier = Modifier
-    .background(Color.White, CardShape)
-    .border(1.dp, Color(0x1C000000), CardShape)
-
-// Aligned with res/drawable/widget_bg_dark.xml (#16161A)
-private val DarkBgModifier = Modifier
-    .background(Color(0xFF16161A), CardShape)
-    .border(1.dp, Color(0x28FFFFFF), CardShape)
-
-// Aligned with res/drawable/widget_bg_oled.xml (#000000)
-private val OledBgModifier = Modifier
-    .background(Color.Black, CardShape)
-    .border(0.85.dp, Color(0x26FFFFFF), CardShape)
-
 private val PaperBrush = Brush.verticalGradient(listOf(Color(0xFFF8F4EB), Color(0xFFF2ECE0)))
 private val NordBrush = Brush.linearGradient(listOf(Color(0xFF1E2638), Color(0xFF151C2B)))
 private val EmeraldBrush = Brush.linearGradient(listOf(Color(0xFF0A2019), Color(0xFF06130F)))
-
-private val MonoInkBgModifier = Modifier
-    .background(Color.White, CardShape)
-    .border(1.25.dp, Color(0xCC000000), CardShape)
-
-private val PaperBgModifier = Modifier
-    .background(PaperBrush, CardShape)
-    .border(1.dp, Color(0x2678716C), CardShape)
-
-private val NordBgModifier = Modifier
-    .background(NordBrush, CardShape)
-    .border(1.dp, Color(0x3088C0D0), CardShape)
-
-private val EmeraldBgModifier = Modifier
-    .background(EmeraldBrush, CardShape)
-    .border(1.dp, Color(0x3334D399), CardShape)
-
-private val BlurLightBgModifier = Modifier
-    .background(BlurLightBrush, CardShape)
-    .border(1.2.dp, Color(0xCCFFFFFF), CardShape)
-
-private val BlurDarkBgModifier = Modifier
-    .background(BlurDarkBrush, CardShape)
-    .border(1.2.dp, Color(0x38FFFFFF), CardShape)
-
-private val LiquidLightBgModifier = Modifier
-    .background(LiquidLightBrush, CardShape)
-    .border(1.4.dp, LiquidLightBorderBrush, CardShape)
-
-private val LiquidDarkBgModifier = Modifier
-    .background(LiquidDarkBrush, CardShape)
-    .border(1.3.dp, LiquidDarkBorderBrush, CardShape)
 
 private val PhotoScrimDark = Color(0x66000000)
 private val PhotoScrimLight = Color(0x52FFFFFF)
 private val CustomLightBorder = Color(0x26000000)
 private val CustomDarkBorder = Color(0x33FFFFFF)
+
+fun widgetThemeSwatchColor(theme: WidgetTheme, systemDark: Boolean): Color = when (theme) {
+    WidgetTheme.AUTO -> if (systemDark) Color(0xFF6E8EFF) else Color(0xFF3B5BDB)
+    WidgetTheme.LIGHT -> Color(0xFFFFFFFF)
+    WidgetTheme.DARK -> Color(0xFF1B1C22)
+    WidgetTheme.OLED -> Color(0xFF000000)
+    WidgetTheme.MONO_INK -> Color(0xFF111111)
+    WidgetTheme.PAPER -> Color(0xFFF2ECE0)
+    WidgetTheme.NORD -> Color(0xFF88C0D0)
+    WidgetTheme.EMERALD -> Color(0xFF34D399)
+    WidgetTheme.BLUR -> Color(0xFFB8C7E0)
+    WidgetTheme.LIQUID_GLASS -> Color(0xFF5AC8FA)
+}
 
 @Composable
 fun WidgetSizePreviewSelector(
@@ -344,15 +312,18 @@ private fun WidgetSurfaceTile(
             }
     }
 
-    val padH = when (previewSize) {
+    val basePadH = when (previewSize) {
         WidgetPreviewSize.SIZE_1X1, WidgetPreviewSize.SIZE_1X2 -> 9.dp
         WidgetPreviewSize.SIZE_4X1 -> 12.dp
         else -> 14.dp
     }
-    val padV = when (previewSize) {
+    val basePadV = when (previewSize) {
         WidgetPreviewSize.SIZE_1X1, WidgetPreviewSize.SIZE_4X1 -> 8.dp
         else -> 12.dp
     }
+    val padH = if (snapshot.compactPadding) (basePadH - 2.dp).coerceAtLeast(6.dp) else basePadH
+    val padV = if (snapshot.compactPadding) (basePadV - 2.dp).coerceAtLeast(6.dp) else basePadV
+    val isFrostedBlur = resolvedTheme == WidgetTheme.BLUR && customBg == null && photoBitmap == null
 
     Box(
         modifier = modifier
@@ -369,6 +340,15 @@ private fun WidgetSurfaceTile(
             val scrim = customBg?.copy(alpha = 0.45f)
                 ?: if (useDarkPalette) PhotoScrimDark else PhotoScrimLight
             Box(modifier = Modifier.matchParentSize().background(scrim))
+        }
+
+        if (isFrostedBlur) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
+                    .background(if (systemDark) BlurDarkSheen else BlurLightSheen)
+            )
         }
 
         if (isLiquidGlass) {
@@ -1198,7 +1178,7 @@ private fun WidgetPreviewBody(
 
         WidgetKind.WORLD_CLOCK -> {
             val fmt = remember(snapshot.use12HourClock) {
-                DateTimeFormatter.ofPattern(if (snapshot.use12HourClock) "hh:mm a" else "HH:mm")
+                DateTimeFormatter.ofPattern(if (snapshot.use12HourClock) "hh:mm a" else "HH:mm", Locale.US)
             }
             val cities = snapshot.worldClockCities
             if (!is1x1) {
